@@ -1,0 +1,172 @@
+{
+  "name": "View current weather and one alert",
+  "steps": [
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "c"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "a"
+    },
+    {
+      "kind": "menu",
+      "action": "activate"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "cancel"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "p"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "m"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "a"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "v"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "cancel"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "t"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "y"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "p"
+    },
+    {
+      "kind": "input",
+      "value": "2025-12-10"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "cancel"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "s"
+    },
+    {
+      "kind": "form",
+      "values": {
+        "temperature_unit": "C",
+        "wind_unit": "km/h",
+        "hourly_hours": "6",
+        "daily_days": "5",
+        "severity_floor": "severe",
+        "alert_sound_enabled": true,
+        "muted_alert_events": "",
+        "alert_sound_repeats": "2",
+        "history_years": "20",
+        "report_style": "compact",
+        "show_uv_index": true,
+        "show_sun_times": true,
+        "show_moon": true,
+        "show_air_quality": true,
+        "show_local_time": true
+      }
+    },
+    {
+      "kind": "menu",
+      "action": "cancel"
+    }
+  ],
+  "expect": [
+    {
+      "kind": "lines.viewed",
+      "contains": "Weather for Tucson"
+    },
+    {
+      "kind": "lines.viewed",
+      "contains": "Severe Thunderstorm Warning"
+    },
+    {
+      "kind": "sound.requested"
+    },
+    {
+      "kind": "speech.requested",
+      "contains": "New weather alert"
+    },
+    {
+      "kind": "lines.viewed",
+      "contains": "This is a test of the Quill Weather alert sound"
+    },
+    {
+      "kind": "lines.viewed",
+      "contains": "Weather on December 10, 2025"
+    },
+    {
+      "kind": "lines.viewed",
+      "contains": "Rain 25 miles northeast"
+    },
+    {
+      "kind": "lines.viewed",
+      "contains": "Storm Prediction Center outlook"
+    },
+    {
+      "kind": "lines.viewed",
+      "contains": "Background alert checks: unavailable"
+    },
+    {
+      "kind": "dialog.form"
+    },
+    {
+      "kind": "speech.requested",
+      "contains": "Settings saved"
+    },
+    {
+      "kind": "app.context.exited",
+      "app": "quill-weather"
+    },
+    {
+      "kind": "worker.stopped",
+      "exit_code": 0
+    }
+  ]
+}

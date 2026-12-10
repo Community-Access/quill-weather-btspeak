@@ -1,0 +1,74 @@
+# Quill Weather Feature Comparison
+
+## Scope
+
+This table compares Quill Weather 3.x with the native BT Speak 0.1 project. Windows-only
+surfaces are intentionally replaced or omitted rather than simulated.
+
+| Feature | Quill Weather | BT Speak 0.1 | Notes |
+| --- | --- | --- | --- |
+| Current conditions | Yes | Yes | Open-Meteo |
+| Hourly forecast | Yes | Yes | 1-48 hours |
+| Daily/extended forecast | Yes | Yes | 1-10 days |
+| Saved/default locations | Yes | Yes | Private BT project data |
+| Current-location shortcut | Yes | Yes | Public-IP BTSpeak geolocation; no GPS claim |
+| Location search | Yes | Yes | Open-Meteo with simple-query retry |
+| U.S. NWS alerts | Yes | Yes | Point, active-alert, station, and text products |
+| Canada alerts | Yes | Yes | Environment and Climate Change Canada |
+| MET Norway/MeteoAlarm alerts | Yes | No | Candidate later providers |
+| Alert detail | Yes | Yes | Authoritative text and instructions |
+| Alert sound | Yes | Yes | Exact existing Quill cue |
+| Custom alert sound | Yes | No | Possible later file selection |
+| Repeat count | Yes | Yes | 1-5 |
+| Test Alert | Yes | Yes | No provider/state mutation |
+| Alert deduplication | Yes | Yes | Persisted IDs |
+| New alert speech/Braille request | Yes | Yes, in app | While project is open |
+| Severity filtering | Yes | Yes | Minimum severity |
+| Muted alert events | Yes | Yes | Comma-separated case-insensitive terms |
+| Quiet-hours event behavior | Yes | No | Requested platform integration |
+| Closed-project alert checks | Yes | No | Platform scheduler request included |
+| Run at startup | Yes | No | Platform scheduler request |
+| System notification | Yes | No | Platform notification request |
+| Provider failure versus no data | Yes | Yes | Explicit states |
+| Stale fallback | Yes | Yes | Labelled stale |
+| Source attribution | Yes | Yes | Report, alert, and history credits |
+| Reading age | Yes | Partial | Checked time is shown |
+| Air quality | Yes | Yes | U.S. AQI and PM2.5 |
+| UV | Yes | Yes | Index and daily detail |
+| Sunrise/sunset | Yes | Yes | Current and daily report |
+| Moon | Yes | Yes | Local synodic-month estimate |
+| Past date history | Yes | Yes | 1940 through archive/recent providers |
+| Same-date history | Yes | Yes | 1-85 years |
+| Date-range history | Yes | Yes | Maximum 366 days |
+| Pollen | Yes | Yes | Europe coverage |
+| Marine conditions | Yes | Yes | Open-Meteo marine grid |
+| Forecast discussion | Yes | Yes | NWS AFD |
+| Hazardous Weather Outlook | Yes | Yes | NWS HWO when issued |
+| Severe/tropical outlook | Yes | Yes | SPC and NHC |
+| Weather around user | Yes | Yes | 40/80 km sampled directions |
+| Warmer/colder than usual | Yes | Yes | Open-Meteo same-date history |
+| Compact report style | Yes | Yes | Sentences or compact |
+| Multiple/all locations report | Yes | Yes | Sequential structured viewer |
+| NOAA Weather Radio | Yes, integrated | No | Separate media product |
+| AI weather chat | Yes | No | Not a safety-critical BT 0.1 priority |
+| Portable backup | Yes | Partial | Atomic JSON; no UI import/export |
+| Windows tray | Yes | Not applicable | Windows only |
+| Desktop GUI | Yes | Not in scope | Native BT UI is the product |
+
+## What is ready for this release
+
+- all in-app forecast, alert, history, around-me, and storm-awareness features listed as
+  supported above;
+- ECCC alert parsing in addition to U.S. NWS alerts;
+- native form controls and read-only viewers;
+- exact Quill cue, deduplication, muted terms, severity, and repeat settings;
+- a product-specific, packaged request for managed scheduler and notification APIs.
+
+## What should not be copied
+
+- Windows tray, task scheduling, registry, toast, or startup code;
+- Quill's Wx controls and visual layout assumptions;
+- direct imports from the Quill Windows application.
+
+The portable model/provider/storage concepts are independently implemented with native BT
+UI concepts and keyless providers.

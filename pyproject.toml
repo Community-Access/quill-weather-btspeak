@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quill-weather"
+version = "0.1"
+description = "Accessible BT Speak weather with forecasts, alerts, history, nearby conditions, storm outlooks, and app-local help."
+requires-python = ">=3.11"
+dependencies = []
+readme = "README.md"
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Private :: Category :: Other",
+    "Topic :: Other/Nonlisted Topic",
+]
+
+[tool.setuptools]
+packages = [
+    "quill-weather",
+]
+include-package-data = true
+
+[tool.setuptools.package-dir]
+quill-weather = "."
+
+[tool.setuptools.package-data]
+"*" = [
+    "*",
+    "**/*",
+]
+
+[tool.setuptools.exclude-package-data]
+"*" = [
+    ".gitignore",
+    ".git/*",
+    ".git/**/*",
+    ".github/*",
+    ".github/**/*",
+    "**/__pycache__/*",
+    "__pycache__/*",
+    "*.egg-info/*",
+    "**/*.egg-info/*",
+    "*.dist-info/*",
+    "**/*.dist-info/*",
+    "build/*",
+    "build/**/*",
+    "dist/*",
+    "dist/**/*",
+    ".venv/*",
+    ".venv/**/*",
+    ".pytest_cache/*",
+    ".pytest_cache/**/*",
+    "btspeak-*",
+    "btspeak-*/*",
+    "btspeak-*/**/*",
+    "tests/*",
+    "tests/**/*",
+    "*.jsonl",
+    "*.log",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"

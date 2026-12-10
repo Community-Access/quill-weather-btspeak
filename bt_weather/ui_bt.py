@@ -1,0 +1,713 @@
+from __future__ import annotations
+
+import os
+import time
+import wave
+from datetime import date
+from functools import partial
+from logging import Logger
+from pathlib import Path
+
+from BTSpeak import dialogs, host
+from BTSpeak.dialogs import DynamicMenuDialog, DynamicMenuItem, InputField
+
+from bt_weather import alert_sound
+from bt_weather import date_query
+from bt_weather.date_query import DateQueryError
+from bt_weather.http import HttpError
+from bt_weather.models import WeatherAlert, WeatherLocation, WeatherReport
+from bt_weather.render import (
+    alert_detail_lines,
+    alert_menu_label,
+    alert_summary_lines,
+    current_report_lines,
+    hourly_lines,
+    source_lines,
+)
+from bt_weather.history_render import past_day_lines, range_lines, same_date_lines
+from bt_weather.service import WeatherService
+
+
+class WeatherUI:
+    def __init__(self, service: WeatherService, logger: Logger, extras) -> None:
+        self.service = service
+        self.logger = logger
+        self.extras = extras
+        self.report: WeatherReport | None = None
+
+    def run(self, help_directory: Path) -> None:
+        host.push_app_context("quill-weather", help_dir=help_directory)
+        try:
+            dialogs.dynamic_menu(
+                [
+                    DynamicMenuItem("Current Weather", shortcut="c", action=self.show_current),
+                    DynamicMenuItem("Active Alerts", shortcut="a", action=self.show_alerts),
+                    DynamicMenuItem("Hourly Forecast", shortcut="h", action=self.show_hourly),
+                    DynamicMenuItem("All Locations", shortcut="o", action=self.show_all_locations),
+                    DynamicMenuItem("Weather History", shortcut="y", action=self.show_history),
+                    DynamicMenuItem("More Weather", shortcut="m", action=self.show_more_weather),
+                    DynamicMenuItem("Locations", shortcut="l", action=self.manage_locations),
+                    DynamicMenuItem("Settings", shortcut="s", action=self.settings),
+                    DynamicMenuItem("Test Alert", shortcut="t", action=self.test_alert),
+                    DynamicMenuItem("Provider Status", shortcut="p", action=self.provider_status),
+                ],
+                title="Quill Weather",
+            )
+        finally:
+            host.pop_app_context()
+
+    def show_current(self) -> str | None:
+        report = self._refresh()
+        if report is None:
+            return "Weather is not available."
+        self.report = report
+        dialogs.view_lines(current_report_lines(report, self.service.settings))
+        return None
+
+    def show_hourly(self) -> str | None:
+        report = self._refresh()
+        if report is None:
+            return "The hourly forecast is not available."
+        dialogs.view_lines(hourly_lines(report, self.service.settings))
+        return None
+
+    def show_all_locations(self) -> str | None:
+        if not self.service.locations:
+            dialogs.show_message("Add a location before checking all locations.")
+            return None
+        lines: list[str] = ["All Locations"]
+        for location in self.service.locations:
+            report = self._refresh(location, announce=True)
+            if report is None:
+                lines.append(f"{location.label}: weather is not available.")
+                continue
+            lines.extend(["", *current_report_lines(report, self.service.settings)])
+        dialogs.view_lines(lines)
+        return None
+
+    def show_alerts(self) -> str | None:
+        report = self._refresh()
+        if report is None:
+            return "Weather alerts are not available."
+        alerts = self.service.filtered_alerts(report)
+        if not alerts:
+            dialogs.show_message("\n".join(alert_summary_lines(report)))
+            return None
+        dialogs.dynamic_menu(
+            [
+                DynamicMenuItem(
+                    title=alert_menu_label(alert),
+                    action=partial(self._open_alert, alert.identifier),
+                )
+                for alert in alerts
+            ],
+            title=f"Active Alerts for {report.location.label}",
+        )
+        return None
+
+    def manage_locations(self) -> str | None:
+        while True:
+            items = [
+                DynamicMenuItem("Current Location", shortcut="c", action=self.add_current_location),
+                DynamicMenuItem("Add Location", shortcut="a", action=self.add_location),
+            ]
+            for location in self.service.locations:
+                marker = " (default)" if location.identifier == self.service.primary_id else ""
+                items.append(
+                    DynamicMenuItem(
+                        title=location.label + marker,
+                        action=partial(self._choose_location, location.identifier),
+                        delete=partial(self._delete_location, location.identifier),
+                    )
+                )
+            choice = dialogs.dynamic_menu(items, title="Locations")
+            if choice is None:
+                return None
+
+    def add_location(self) -> str | None:
+        query = dialogs.request_input("Search for a city or location")
+        if query is None:
+            return "Add location canceled."
+        result = self.service.search_locations(query)
+        if result.error:
+            return result.error
+        if not result.locations:
+            return "No locations matched that search."
+        choices = {
+            str(index): location.label
+            for index, location in enumerate(result.locations, start=1)
+        }
+        selected = dialogs.request_choice(choices, "Choose a location")
+        if selected is None:
+            return "Add location canceled."
+        location = result.locations[int(selected.key) - 1]
+        saved = self.service.add_location(location)
+        self.logger.info("saved location %s", saved.identifier)
+        return f"{saved.label} is now the default location."
+
+    def add_current_location(self) -> str | None:
+        try:
+            from BTSpeak import geolocation
+
+            found = geolocation.get_location()
+        except Exception as error:
+            self.logger.warning("current location failed: %s", type(error).__name__)
+            return "The current location could not be determined."
+        label = ", ".join(
+            part
+            for part in (
+                found.city,
+                found.region,
+                found.country_code,
+            )
+            if part
+        ) or "Current Location"
+        location = WeatherLocation(
+            identifier="current",
+            name=label,
+            latitude=found.latitude,
+            longitude=found.longitude,
+            country_code=found.country_code,
+            timezone=found.timezone,
+        )
+        saved = self.service.add_location(location)
+        return f"{saved.label} is now the default location."
+
+    def settings(self) -> str | None:
+        result = dialogs.request_form(
+            [
+                InputField(
+                    key="temperature_unit",
+                    prompt="Temperature unit",
+                    field_type="choice",
+                    choices={"F": "Fahrenheit", "C": "Celsius"},
+                    default_text=self.service.settings.temperature_unit,
+                ),
+                InputField(
+                    key="wind_unit",
+                    prompt="Wind unit",
+                    field_type="choice",
+                    choices={
+                        "mph": "Miles per hour",
+                        "km/h": "Kilometers per hour",
+                        "kts": "Knots",
+                        "m/s": "Meters per second",
+                    },
+                    default_text=self.service.settings.wind_unit,
+                ),
+                InputField(
+                    key="hourly_hours",
+                    prompt="Hourly forecast hours",
+                    default_text=str(self.service.settings.hourly_hours),
+                    validate=lambda value: _integer_between(value, 1, 48),
+                    format_hint="Enter a number from 1 to 48.",
+                ),
+                InputField(
+                    key="daily_days",
+                    prompt="Daily forecast days",
+                    default_text=str(self.service.settings.daily_days),
+                    validate=lambda value: _integer_between(value, 1, 10),
+                    format_hint="Enter a number from 1 to 10.",
+                ),
+                InputField(
+                    key="severity_floor",
+                    prompt="Minimum alert severity",
+                    field_type="choice",
+                    choices={
+                        "all": "All",
+                        "minor": "Minor",
+                        "moderate": "Moderate",
+                        "severe": "Severe",
+                        "extreme": "Extreme",
+                    },
+                    default_text=self.service.settings.severity_floor,
+                ),
+                InputField(
+                    key="alert_sound_enabled",
+                    prompt="Play a sound for new alerts",
+                    field_type="bool",
+                    default_bool=self.service.settings.alert_sound_enabled,
+                ),
+                InputField(
+                    key="muted_alert_events",
+                    prompt="Mute alert names, separated by commas",
+                    default_text=", ".join(self.service.settings.muted_alert_events),
+                    format_hint=(
+                        "For example: air quality alert, frost advisory. "
+                        "Mute terms apply to alert display and alert sound."
+                    ),
+                ),
+                InputField(
+                    key="alert_sound_repeats",
+                    prompt="Alert sound repetitions",
+                    default_text=str(self.service.settings.alert_sound_repeats),
+                    validate=lambda value: _integer_between(value, 1, 5),
+                    format_hint="Enter a number from 1 to 5.",
+                ),
+                InputField(
+                    key="history_years",
+                    prompt="Years in same-date history",
+                    default_text=str(self.service.settings.history_years),
+                    validate=lambda value: _integer_between(value, 1, 85),
+                    format_hint="Enter a number from 1 to 85.",
+                ),
+                InputField(
+                    key="report_style",
+                    prompt="Report style",
+                    field_type="choice",
+                    choices={"sentences": "Sentences", "compact": "Compact"},
+                    default_text=self.service.settings.report_style,
+                ),
+                InputField(
+                    key="show_uv_index",
+                    prompt="Show UV index",
+                    field_type="bool",
+                    default_bool=self.service.settings.show_uv_index,
+                ),
+                InputField(
+                    key="show_sun_times",
+                    prompt="Show sunrise and sunset",
+                    field_type="bool",
+                    default_bool=self.service.settings.show_sun_times,
+                ),
+                InputField(
+                    key="show_moon",
+                    prompt="Show moon phase",
+                    field_type="bool",
+                    default_bool=self.service.settings.show_moon,
+                ),
+                InputField(
+                    key="show_air_quality",
+                    prompt="Show air quality",
+                    field_type="bool",
+                    default_bool=self.service.settings.show_air_quality,
+                ),
+                InputField(
+                    key="show_local_time",
+                    prompt="Show local time at the location",
+                    field_type="bool",
+                    default_bool=self.service.settings.show_local_time,
+                ),
+                InputField(key="save", prompt="Save settings", field_type="submit"),
+            ]
+        )
+        if result is None:
+            return "Settings canceled."
+        self.service.settings.temperature_unit = str(result["temperature_unit"])
+        self.service.settings.wind_unit = str(result["wind_unit"])
+        self.service.settings.hourly_hours = int(result["hourly_hours"])
+        self.service.settings.daily_days = int(result["daily_days"])
+        self.service.settings.severity_floor = str(result["severity_floor"])
+        self.service.settings.alert_sound_enabled = bool(result["alert_sound_enabled"])
+        self.service.settings.muted_alert_events = [
+            item.strip()
+            for item in str(result["muted_alert_events"]).split(",")
+            if item.strip()
+        ]
+        self.service.settings.alert_sound_repeats = int(result["alert_sound_repeats"])
+        self.service.settings.history_years = int(result["history_years"])
+        self.service.settings.report_style = str(result["report_style"])
+        self.service.settings.show_uv_index = bool(result["show_uv_index"])
+        self.service.settings.show_sun_times = bool(result["show_sun_times"])
+        self.service.settings.show_moon = bool(result["show_moon"])
+        self.service.settings.show_air_quality = bool(result["show_air_quality"])
+        self.service.settings.show_local_time = bool(result["show_local_time"])
+        self.service.save_settings()
+        return "Settings saved."
+
+    def test_alert(self) -> str | None:
+        alert = WeatherAlert(
+            identifier="",
+            event="Test Weather Alert",
+            severity="Severe",
+            urgency="Immediate",
+            headline="This is a test of the Quill Weather alert sound and speech.",
+            description=(
+                "No action is needed. This test does not create, clear, or acknowledge a real alert."
+            ),
+            instruction="Press Escape after reviewing this test.",
+            source="Quill Weather for BT Speak",
+        )
+        self._announce_alerts([alert], persist=False)
+        dialogs.view_lines(alert_detail_lines(alert))
+        return None
+
+    def show_history(self) -> str | None:
+        dialogs.dynamic_menu(
+            [
+                DynamicMenuItem("Weather on a Past Date", shortcut="p", action=self.past_date),
+                DynamicMenuItem("Same Date over the Years", shortcut="s", action=self.same_date_history),
+                DynamicMenuItem("Date Range", shortcut="r", action=self.range_history),
+            ],
+            title="Weather History",
+        )
+        return None
+
+    def show_more_weather(self) -> str | None:
+        dialogs.dynamic_menu(
+            [
+                DynamicMenuItem("Weather Around Me", shortcut="a", action=self.weather_around),
+                DynamicMenuItem("Latest Station Reading", shortcut="n", action=self.station_reading),
+                DynamicMenuItem("Forecast Discussion", shortcut="f", action=self.forecast_discussion),
+                DynamicMenuItem("Hazardous Weather Outlook", shortcut="h", action=self.hazardous_outlook),
+                DynamicMenuItem("Pollen", shortcut="p", action=self.pollen),
+                DynamicMenuItem("Marine Conditions", shortcut="m", action=self.marine),
+                DynamicMenuItem("Tropical Storms", shortcut="t", action=self.tropical_storms),
+                DynamicMenuItem(
+                    "Severe Storm Outlook",
+                    shortcut="v",
+                    action=self.severe_outlook,
+                ),
+                DynamicMenuItem(
+                    "Warmer or Colder than Usual",
+                    shortcut="u",
+                    action=self.compared_with_usual,
+                ),
+            ],
+            title="More Weather",
+        )
+        return None
+
+    def weather_around(self) -> str | None:
+        return self._extra_lines(
+            "Checking weather around you",
+            lambda location: self.extras.around(location),
+        )
+
+    def station_reading(self) -> str | None:
+        return self._extra_lines(
+            "Checking nearby stations",
+            lambda location: self.extras.latest_station(location),
+        )
+
+    def forecast_discussion(self) -> str | None:
+        return self._extra_lines(
+            "Loading the forecast discussion",
+            lambda location: self.extras.nws_product(location, "AFD"),
+        )
+
+    def hazardous_outlook(self) -> str | None:
+        return self._extra_lines(
+            "Loading the hazardous weather outlook",
+            lambda location: self.extras.nws_product(location, "HWO"),
+        )
+
+    def pollen(self) -> str | None:
+        return self._extra_lines(
+            "Checking pollen",
+            lambda location: self.extras.pollen(location),
+        )
+
+    def marine(self) -> str | None:
+        return self._extra_lines(
+            "Checking marine conditions",
+            lambda location: self.extras.marine(location),
+        )
+
+    def tropical_storms(self) -> str | None:
+        return self._extra_lines(
+            "Checking tropical storms",
+            lambda location: self.extras.tropical_storms(location),
+        )
+
+    def severe_outlook(self) -> str | None:
+        return self._extra_lines(
+            "Checking the severe storm outlook",
+            lambda location: self.extras.severe_outlook(location),
+        )
+
+    def compared_with_usual(self) -> str | None:
+        location = self.service.primary
+        if location is None:
+            return "Add a location first."
+        try:
+            today = date.today()
+            with dialogs.activity("Comparing with history"):
+                report = self._refresh(location, announce=False)
+                result = self.service.history_same_date(today.month, today.day)
+            if report is None or not report.daily or report.daily[0].high_f is None:
+                return "Today's forecast high is not available."
+            today_c = (report.daily[0].high_f - 32) * 5 / 9
+            past = [
+                row.high_c
+                for row in result.days
+                if row.high_c is not None and row.date[:4] != str(today.year)
+            ]
+            if not past:
+                return "No earlier years are available for this date."
+            usual_c = sum(past) / len(past)
+            difference_c = today_c - usual_c
+            difference = (
+                round(abs(difference_c))
+                if self.service.settings.temperature_unit == "C"
+                else round(abs(difference_c) * 9 / 5)
+            )
+            if difference < 3:
+                text = "Today is about as warm as usual for this date."
+            else:
+                text = (
+                    f"Today's forecast high is about {difference} degrees "
+                    f"{'warmer' if difference_c > 0 else 'colder'} than the "
+                    f"average of {len(past)} earlier years."
+                )
+            dialogs.view_lines(
+                [
+                    text,
+                    f"Years compared: {len(past)}.",
+                    "Comparison data: Open-Meteo historical reanalysis.",
+                ]
+            )
+        except (DateQueryError, HttpError, ValueError) as error:
+            return str(error)
+        except Exception:
+            self.logger.exception("usual-temperature comparison failed")
+            return "The comparison with usual weather could not be completed."
+        return None
+
+    def _extra_lines(self, message: str, work) -> str | None:
+        location = self.service.primary
+        if location is None:
+            return "Add a location first."
+        try:
+            with dialogs.activity(message):
+                result = work(location)
+            lines = result if isinstance(result, list) else [str(result)]
+            dialogs.view_lines(lines)
+        except HttpError as error:
+            return str(error)
+        except Exception:
+            self.logger.exception("extra weather feature failed")
+            return "That weather source could not be checked."
+        return None
+
+    def past_date(self) -> str | None:
+        raw = dialogs.request_input(
+            "Past date, such as 2011-03-14 or 3 months ago"
+        )
+        if raw is None:
+            return "History canceled."
+        try:
+            query = date_query.parse(raw, today=date.today())
+            if query.is_range:
+                return "Past Date needs one day. Use Date Range for a span."
+            note = date_query.check(query.start, today=date.today())
+            with dialogs.activity("Loading past weather"):
+                day = self.service.history_day(query.start)
+            lines = past_day_lines(
+                day,
+                self.service.primary.label if self.service.primary else "",
+                self.service.settings.temperature_unit,
+            )
+            if query.note or note:
+                lines = [text for text in (query.note, note) if text] + [""] + lines
+            dialogs.view_lines(lines)
+        except (DateQueryError, HttpError, ValueError) as error:
+            return str(error)
+        except Exception:
+            self.logger.exception("past-date history failed")
+            return "Weather history could not be fetched."
+        return None
+
+    def same_date_history(self) -> str | None:
+        raw = dialogs.request_input(
+            "Date to compare, such as March 14 or 2011-03-14"
+        )
+        if raw is None:
+            return "History canceled."
+        try:
+            query = date_query.parse(raw, today=date.today())
+            target = query.start
+            note = date_query.check(target, today=date.today())
+            with dialogs.activity("Loading same-date history"):
+                result = self.service.history_same_date(target.month, target.day)
+            lines = same_date_lines(
+                result,
+                target.month,
+                target.day,
+                self.service.settings.temperature_unit,
+            )
+            if query.note or note:
+                lines = [text for text in (query.note, note) if text] + [""] + lines
+            dialogs.view_lines(lines)
+        except (DateQueryError, HttpError, ValueError) as error:
+            return str(error)
+        except Exception:
+            self.logger.exception("same-date history failed")
+            return "Weather history could not be fetched."
+        return None
+
+    def range_history(self) -> str | None:
+        start_text = dialogs.request_input("Range start date")
+        if start_text is None:
+            return "History canceled."
+        end_text = dialogs.request_input("Range end date")
+        if end_text is None:
+            return "History canceled."
+        try:
+            start = date_query.parse(start_text, today=date.today()).start
+            end = date_query.parse(end_text, today=date.today()).end
+            with dialogs.activity("Loading date range"):
+                result = self.service.history_range(start, end)
+            dialogs.view_lines(
+                range_lines(result, self.service.settings.temperature_unit)
+            )
+        except (DateQueryError, HttpError, ValueError) as error:
+            return str(error)
+        except Exception:
+            self.logger.exception("date-range history failed")
+            return "Weather history could not be fetched."
+        return None
+
+    def provider_status(self) -> str | None:
+        report = self.report or self.service.load_cached(self.service.primary)
+        if report is not None:
+            dialogs.view_lines(source_lines(report) + self._platform_status_lines())
+            return None
+        status = self.service.store.load_provider_status()
+        if status:
+            dialogs.view_lines(
+                [
+                    f"Weather source: {status.get('report_source', 'unknown')}",
+                    f"Weather status: {status.get('report_status', 'unknown')}",
+                    f"Alert source: {status.get('alert_source', 'unknown')}",
+                    f"Alert status: {status.get('alert_status', 'unknown')}",
+                    f"Checked: {status.get('checked_at', 'never')}",
+                    str(status.get("note", "")),
+                    *self._platform_status_lines(),
+                ]
+            )
+            return None
+        dialogs.view_lines(
+            ["No provider has been checked yet.", *self._platform_status_lines()]
+        )
+        return None
+
+    @staticmethod
+    def _platform_status_lines() -> list[str]:
+        return [
+            "Background alert checks: unavailable in the current BT Code sandbox.",
+            "Alerts are checked only while this project is open.",
+            "The package includes a Blazie platform request for a managed scheduler "
+            "and accessible deduplicated notifications.",
+            "No background service is installed by this project.",
+        ]
+
+    def _refresh(
+        self,
+        location: WeatherLocation | None = None,
+        *,
+        announce: bool = True,
+    ) -> WeatherReport | None:
+        location = location or self.service.primary
+        if location is None:
+            dialogs.show_message("Add a location before checking the weather.")
+            self.add_location()
+            location = self.service.primary
+            if location is None:
+                return None
+        with dialogs.activity("Refreshing weather"):
+            try:
+                report = self.service.refresh(location)
+            except HttpError as error:
+                dialogs.show_message(str(error))
+                return None
+            except ValueError as error:
+                dialogs.show_message(str(error))
+                return None
+            except Exception:
+                self.logger.exception("weather refresh failed")
+                dialogs.show_message("The weather could not be refreshed.")
+                return None
+        self.logger.info("weather refreshed location=%s", location.identifier)
+        self.report = report
+        if announce and report.alert_evidence.status.value == "current":
+            self._announce_alerts(self.service.filtered_alerts(report), persist=True)
+        return report
+
+    def _announce_alerts(
+        self,
+        alerts: list[WeatherAlert],
+        *,
+        persist: bool,
+    ) -> None:
+        fresh = list(alerts) if not persist else self.service.unnotified_alerts(alerts)
+        if not fresh:
+            return
+        fresh.sort(key=lambda alert: alert.priority)
+        if self.service.settings.alert_sound_enabled:
+            try:
+                duration = alert_sound.play(
+                    self.service.store.data_dir,
+                    self.service.settings.alert_sound_repeats,
+                )
+                if os.environ.get("BTSIM_ACTIVE") != "1":
+                    time.sleep(duration)
+            except (OSError, wave.Error):
+                self.logger.exception("alert sound could not be played")
+        if len(fresh) == 1:
+            alert = fresh[0]
+            spoken = f"New weather alert: {alert.event}. {alert.headline}".strip()
+        else:
+            spoken = (
+                f"{len(fresh)} new weather alerts. "
+                f"The most urgent is {fresh[0].event}. {fresh[0].headline}"
+            )
+        host.say_brl(spoken, immediate=True, wait=True, as_ui=True)
+        if persist:
+            self.service.mark_alerts_notified(fresh)
+
+    def _open_alert(
+        self,
+        identifier: str,
+        menu: DynamicMenuDialog | None = None,
+    ) -> None:
+        report = self.report
+        if report is None:
+            return
+        alert = next((item for item in report.alerts if item.identifier == identifier), None)
+        if alert is not None:
+            dialogs.view_lines(alert_detail_lines(alert))
+
+    def _choose_location(
+        self,
+        identifier: str,
+        menu: DynamicMenuDialog | None = None,
+    ) -> None:
+        if self.service.set_primary(identifier):
+            dialogs.show_message("Default location changed.")
+
+    def _delete_location(
+        self,
+        identifier: str,
+        menu: DynamicMenuDialog | None = None,
+    ) -> None:
+        location = next(
+            (item for item in self.service.locations if item.identifier == identifier),
+            None,
+        )
+        if location is None:
+            return
+        if not dialogs.request_confirmation(f"Delete {location.label}?", default=False):
+            return
+        if self.service.remove_location(identifier) and menu is not None:
+            menu.menu[:] = [
+                DynamicMenuItem("Current Location", shortcut="c", action=self.add_current_location),
+                DynamicMenuItem("Add Location", shortcut="a", action=self.add_location),
+                *[
+                    DynamicMenuItem(
+                        title=item.label
+                        + (" (default)" if item.identifier == self.service.primary_id else ""),
+                        action=partial(self._choose_location, item.identifier),
+                        delete=partial(self._delete_location, item.identifier),
+                    )
+                    for item in self.service.locations
+                ],
+            ]
+
+
+def _integer_between(value: str, minimum: int, maximum: int) -> bool:
+    try:
+        number = int(value)
+    except ValueError:
+        return False
+    return minimum <= number <= maximum

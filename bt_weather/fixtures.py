@@ -1,0 +1,207 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from bt_weather.models import (
+    AlertEvidence,
+    AlertStatus,
+    AirQuality,
+    CurrentConditions,
+    DailyPeriod,
+    HourlyPeriod,
+    LocationResult,
+    ReportStatus,
+    SourceEvidence,
+    WeatherAlert,
+    WeatherLocation,
+    WeatherReport,
+)
+from bt_weather.history import HistoryDay, HistoryHour, HistoryResult
+
+
+class FixtureWeatherProvider:
+    def search_locations(self, query: str) -> LocationResult:
+        location = WeatherLocation(
+            identifier="fixture-tucson",
+            name="Tucson, Arizona, US",
+            latitude=32.2226,
+            longitude=-110.9747,
+            country_code="US",
+            timezone="America/Phoenix",
+        )
+        if not query.strip() or query.lower() not in "tucson arizona":
+            return LocationResult(locations=[])
+        return LocationResult(locations=[location])
+
+    def refresh(self, location: WeatherLocation) -> WeatherReport:
+        alert = WeatherAlert(
+            identifier="fixture-alert-1",
+            event="Severe Thunderstorm Warning",
+            severity="Severe",
+            urgency="Immediate",
+            headline="Severe thunderstorm warning until 4:30 PM MST.",
+            description=(
+                "Fixture alert text. Damaging winds and large hail are possible in the warned area."
+            ),
+            instruction="Move indoors to a sturdy building and stay away from windows.",
+            area="Pima County",
+            sent="2026-12-10T20:00:00+00:00",
+            expires="2026-12-10T23:30:00+00:00",
+        )
+        return WeatherReport(
+            location=location,
+            current=CurrentConditions(
+                temperature_f=76.0,
+                feels_like_f=75.0,
+                humidity_percent=32.0,
+                cloud_cover_percent=40.0,
+                pressure_inhg=29.8,
+                wind_speed_mph=12.0,
+                wind_gust_mph=20.0,
+                wind_direction_degrees=230.0,
+                condition="partly cloudy",
+                observed_at="2026-12-10T13:00:00-07:00",
+            ),
+            hourly=[
+                HourlyPeriod("2026-12-10T14:00:00-07:00", 78, 15, 2, "partly cloudy"),
+                HourlyPeriod("2026-12-10T15:00:00-07:00", 80, 25, 61, "light rain"),
+                HourlyPeriod("2026-12-10T16:00:00-07:00", 77, 45, 95, "thunderstorm"),
+            ],
+            daily=[
+                DailyPeriod(
+                    "2026-12-10",
+                    81,
+                    53,
+                    45,
+                    95,
+                    "2026-12-10T07:10:00-07:00",
+                    "2026-12-10T17:20:00-07:00",
+                    3.5,
+                    "thunderstorm",
+                ),
+                DailyPeriod(
+                    "2026-12-11",
+                    74,
+                    49,
+                    10,
+                    1,
+                    "2026-12-11T07:11:00-07:00",
+                    "2026-12-11T17:20:00-07:00",
+                    4.0,
+                    "mainly clear",
+                ),
+            ],
+            alerts=[alert],
+            air_quality=AirQuality(
+                us_aqi=62,
+                pm2_5=12.4,
+                category="Moderate",
+            ),
+            report_evidence=SourceEvidence(
+                name="Fixture Open-Meteo",
+                status=ReportStatus.CURRENT,
+                checked_at="2026-12-10T20:01:00+00:00",
+            ),
+            alert_evidence=AlertEvidence(
+                source="Fixture National Weather Service",
+                status=AlertStatus.CURRENT,
+                checked_at="2026-12-10T20:01:05+00:00",
+            ),
+        )
+
+
+class FixtureHistoryProvider:
+    def past_day(self, location, day, *, today=None) -> HistoryDay:
+        return self._day(day)
+
+    def same_date(self, location, month, day, years, *, today=None) -> HistoryResult:
+        current = today or date.today()
+        records = [
+            self._day(date(current.year - offset, month, day), offset)
+            for offset in range(min(years, 5))
+        ]
+        return HistoryResult(
+            place=location.label,
+            days=records,
+            sources={"archive"},
+            requests=len(records),
+        )
+
+    def date_range(self, location, start, end, *, today=None) -> HistoryResult:
+        records = [
+            self._day(start + timedelta(days=offset), offset)
+            for offset in range((end - start).days + 1)
+        ]
+        return HistoryResult(
+            place=location.label,
+            days=records,
+            sources={"archive"},
+            requests=1,
+        )
+
+    @staticmethod
+    def _day(day: date, offset: int = 0) -> HistoryDay:
+        return HistoryDay(
+            date=day.isoformat(),
+            source="archive",
+            code=1,
+            high_c=26 + offset,
+            low_c=12 + offset / 2,
+            feels_high_c=25 + offset,
+            feels_low_c=11 + offset / 2,
+            precipitation_mm=0 if offset % 2 else 4.2,
+            snowfall_cm=0,
+            precipitation_hours=0 if offset % 2 else 1.5,
+            wind_max_kmh=22,
+            gust_max_kmh=35,
+            wind_from=240,
+            sunrise=f"{day.isoformat()}T06:55",
+            sunset=f"{day.isoformat()}T18:20",
+            daylight_seconds=41_100,
+            hours=[
+                HistoryHour(
+                    time=f"{day.isoformat()}T15:00",
+                    temperature_c=25 + offset,
+                    feels_like_c=24 + offset,
+                    precipitation_mm=0,
+                    snowfall_cm=0,
+                    code=2,
+                    wind_kmh=18,
+                    wind_from=230,
+                    humidity=25,
+                )
+            ],
+        )
+
+
+class FixtureExtrasProvider:
+    def around(self, location):
+        return [
+            "Dry here now.",
+            "Rain 25 miles northeast, moving toward you.",
+            "No rain or snow within about 50 miles in any other direction.",
+            "Movement is judged from the wind at each place, so treat it as a rough guide.",
+        ]
+
+    def pollen(self, location):
+        return "Pollen: alder low, grass moderate."
+
+    def marine(self, location):
+        return "Open-Meteo did not return marine data for this inland point."
+
+    def nws_product(self, location, code):
+        name = "Area Forecast Discussion" if code == "AFD" else "Hazardous Weather Outlook"
+        return f"{name} from the National Weather Service office TWC.\n\nFixture product text."
+
+    def latest_station(self, location):
+        return "Right now at Tucson: 76 degrees Fahrenheit and partly cloudy, wind southwest 12 miles per hour."
+
+    def tropical_storms(self, location):
+        return "The National Hurricane Center lists no active tropical storms."
+
+    def severe_outlook(self, location):
+        return (
+            "Storm Prediction Center outlook: Day 1 marginal risk, level 1 of 5. "
+            "Day 2 no severe risk. Day 3 no severe risk. An outlook is not a warning."
+        )
+

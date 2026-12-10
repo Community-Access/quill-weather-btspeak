@@ -1,0 +1,11 @@
+.venv/
+.btsim/
+__pycache__/
+.pytest_cache/
+btspeak-*/
+btspeak-*.*
+*.py[cod]
+*.egg-info/
+build/
+dist/
+*.jsonl

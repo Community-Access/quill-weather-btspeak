@@ -1,0 +1,13 @@
+Quill Weather for BT Speak
+
+Copyright (c) 2026 Jeff Bishop
+
+This is an independently implemented native BT Speak project. It does not import
+the Quill Windows application at runtime.
+
+The bundled weather_alert.wav is copied from Quill Weather and remains covered by
+the MIT licence in sounds/LICENSE.txt. Quill Weather source was used as a
+read-only architecture and behavior reference.
+
+Weather data is supplied by external providers. Their service-specific attribution
+and limitations appear in application output and in docs/PRIVACY-AND-SAFETY.md.
