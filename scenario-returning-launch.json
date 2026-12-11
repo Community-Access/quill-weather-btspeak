@@ -1,0 +1,39 @@
+{
+  "name": "Do not repeat What's New for the same version",
+  "steps": [
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "r"
+    },
+    {
+      "kind": "menu",
+      "action": "activate"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "cancel"
+    },
+    {
+      "kind": "menu",
+      "action": "cancel"
+    }
+  ],
+  "expect": [
+    {
+      "kind": "lines.viewed",
+      "contains": "Quill Weather 0.2"
+    },
+    {
+      "kind": "app.context.exited",
+      "app": "quill-weather"
+    },
+    {
+      "kind": "worker.stopped",
+      "exit_code": 0
+    }
+  ]
+}

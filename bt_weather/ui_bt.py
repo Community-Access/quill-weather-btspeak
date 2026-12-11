@@ -11,11 +11,13 @@ from pathlib import Path
 from BTSpeak import dialogs, host
 from BTSpeak.dialogs import DynamicMenuDialog, DynamicMenuItem, InputField
 
+from bt_weather import __version__
 from bt_weather import alert_sound
 from bt_weather import date_query
 from bt_weather.date_query import DateQueryError
 from bt_weather.http import HttpError
 from bt_weather.models import WeatherAlert, WeatherLocation, WeatherReport
+from bt_weather.release_notes import RELEASE_NOTES, release_note_lines, release_versions
 from bt_weather.render import (
     alert_detail_lines,
     alert_menu_label,
@@ -38,6 +40,7 @@ class WeatherUI:
     def run(self, help_directory: Path) -> None:
         host.push_app_context("quill-weather", help_dir=help_directory)
         try:
+            self._show_whats_new_if_needed()
             dialogs.dynamic_menu(
                 [
                     DynamicMenuItem("Current Weather", shortcut="c", action=self.show_current),
@@ -50,6 +53,7 @@ class WeatherUI:
                     DynamicMenuItem("Settings", shortcut="s", action=self.settings),
                     DynamicMenuItem("Test Alert", shortcut="t", action=self.test_alert),
                     DynamicMenuItem("Provider Status", shortcut="p", action=self.provider_status),
+                    DynamicMenuItem("Release Notes", shortcut="r", action=self.show_release_notes),
                 ],
                 title="Quill Weather",
             )
@@ -75,6 +79,24 @@ class WeatherUI:
         if not self.service.locations:
             dialogs.show_message("Add a location before checking all locations.")
             return None
+        items = [
+            DynamicMenuItem(
+                "Read All Summaries",
+                action=self._show_all_location_summaries,
+            )
+        ]
+        for location in self.service.locations:
+            marker = " (default)" if location.identifier == self.service.primary_id else ""
+            items.append(
+                DynamicMenuItem(
+                    location.label + marker,
+                    action=partial(self._show_saved_location, location.identifier),
+                )
+            )
+        dialogs.dynamic_menu(items, title="All Locations")
+        return None
+
+    def _show_all_location_summaries(self) -> None:
         lines: list[str] = ["All Locations"]
         for location in self.service.locations:
             report = self._refresh(location, announce=True)
@@ -83,7 +105,49 @@ class WeatherUI:
                 continue
             lines.extend(["", *current_report_lines(report, self.service.settings)])
         dialogs.view_lines(lines)
+
+    def _show_saved_location(self, identifier: str) -> None:
+        location = next(
+            (item for item in self.service.locations if item.identifier == identifier),
+            None,
+        )
+        if location is None:
+            dialogs.show_message("That saved location is no longer available.")
+            return
+        report = self._refresh(location, announce=True)
+        if report is not None:
+            dialogs.view_lines(current_report_lines(report, self.service.settings))
+
+    def show_release_notes(self) -> str | None:
+        dialogs.dynamic_menu(
+            [
+                DynamicMenuItem(
+                    f"Version {version}" + (" (current)" if version == __version__ else ""),
+                    action=partial(self._show_release_notes_for, version),
+                )
+                for version in release_versions()
+            ],
+            title="Release Notes",
+        )
         return None
+
+    def _show_release_notes_for(self, version: str) -> None:
+        dialogs.view_lines(release_note_lines(version))
+
+    def _show_whats_new_if_needed(self) -> None:
+        if self.service.seen_release_version == __version__:
+            return
+        notes = RELEASE_NOTES.get(__version__)
+        if notes is None:
+            raise ValueError(f"Release notes are missing for version {__version__}.")
+        dialogs.view_lines(
+            [
+                f"What's New in Quill Weather {__version__}",
+                "",
+                *(f"- {note}" for note in notes),
+            ]
+        )
+        self.service.mark_release_version_seen(__version__)
 
     def show_alerts(self) -> str | None:
         report = self._refresh()
@@ -143,7 +207,7 @@ class WeatherUI:
         location = result.locations[int(selected.key) - 1]
         saved = self.service.add_location(location)
         self.logger.info("saved location %s", saved.identifier)
-        return f"{saved.label} is now the default location."
+        return self._saved_location_message(saved)
 
     def add_current_location(self) -> str | None:
         try:
@@ -171,7 +235,13 @@ class WeatherUI:
             timezone=found.timezone,
         )
         saved = self.service.add_location(location)
-        return f"{saved.label} is now the default location."
+        return self._saved_location_message(saved)
+
+    def _saved_location_message(self, saved: WeatherLocation) -> str:
+        primary = self.service.primary
+        if primary is None or primary.identifier == saved.identifier:
+            return f"{saved.label} is your default location."
+        return f"{saved.label} was saved. {primary.label} remains your default location."
 
     def settings(self) -> str | None:
         result = dialogs.request_form(

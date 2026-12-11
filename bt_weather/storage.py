@@ -71,6 +71,7 @@ class WeatherStore:
         self.report_path = data_dir / "weather-report.json"
         self.cache_path = data_dir / "weather-cache-status.json"
         self.notified_path = data_dir / "weather-notified-alerts.json"
+        self.release_state_path = data_dir / "weather-release-state.json"
 
     def load_locations(self) -> tuple[list[WeatherLocation], str]:
         raw = self._read_json(self.locations_path, default={})
@@ -171,6 +172,21 @@ class WeatherStore:
 
     def save_notified_alert_ids(self, identifiers: set[str]) -> None:
         write_json_atomic(self.notified_path, sorted(identifiers)[-500:])
+
+    def load_seen_release_version(self) -> str:
+        raw = self._read_json(self.release_state_path, default={})
+        if not isinstance(raw, dict):
+            return ""
+        version = raw.get("seen_version", "")
+        return version if isinstance(version, str) else ""
+
+    def save_seen_release_version(self, version: str) -> None:
+        if not version or version.strip() != version:
+            raise ValueError("A release version must be a non-empty trimmed string.")
+        write_json_atomic(
+            self.release_state_path,
+            {"version": SCHEMA_VERSION, "seen_version": version},
+        )
 
     @staticmethod
     def _read_json(path: Path, *, default: Any) -> Any:

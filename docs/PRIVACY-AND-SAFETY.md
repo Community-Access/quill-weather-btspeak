@@ -15,13 +15,14 @@ Files can include:
 - the last weather report;
 - provider status;
 - notified alert IDs;
+- the last-seen app version for the one-time "What's New" notice;
 - generated repeat-count variants of the bundled alert WAV, when the user selects more than one repetition.
 
 This is BT Code private app data. Other Code Store projects should not see it.
 
 ## Network services
 
-0.1 contacts:
+The app contacts:
 
 - Open-Meteo geocoding;
 - Open-Meteo forecast;
@@ -36,6 +37,9 @@ Location coordinates are sent to these providers to request weather and alerts.
 No account, OAuth credential, email address, or user password is required for these providers.
 Current Location is based on the public network address, is not GPS, and should be reviewed
 before saving it.
+
+`weather-release-state.json` records only the last-seen version number. It does not contain
+location or provider data.
 
 ## Logs
 
@@ -96,7 +100,7 @@ The user can:
 
 The package includes a request for a Blazie-owned scheduler and notification service. It does
 not invoke an unsupported module, register systemd, request root, or install a daemon.
-Version 0.1 checks alerts only while the project is open.
+The app checks alerts only while the project is open.
 
 ## Future international data
 

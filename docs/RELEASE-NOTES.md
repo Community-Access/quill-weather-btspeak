@@ -1,5 +1,26 @@
 # Quill Weather for BT Speak Release Notes
 
+## 0.2 — Location browsing and release history
+
+### New
+
+- All Locations opens a menu with Read All Summaries and a direct entry for each saved city.
+- Each saved location can be reviewed without changing the current default.
+- A version-specific "What's New" viewer appears once after the first launch of each version.
+- Release Notes in the main menu provides access to current and historical release notes.
+
+### Changed
+
+- The first saved location is still made the default automatically. Adding later locations
+  now leaves the existing default unchanged.
+- Saving a location reports whether it became the default.
+
+### Distribution status
+
+Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is prepared for
+device testing, but has not yet been verified on a physical BT Speak or submitted to the
+Code Store.
+
 ## 0.1 — Initial Native BT UI Release
 
 ### New

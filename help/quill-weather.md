@@ -6,7 +6,12 @@ Current Weather presents active alert status first, then current conditions, for
 
 Active Alerts opens a list of alerts. Press Enter to read the full alert. A result that says alerts could not be checked is not the same as no alerts.
 
-Locations lets you search, save, select, and delete places. The default location is used by Current Weather and Active Alerts.
+Locations lets you search, save, select, and delete places. The first saved location becomes
+the default; adding later places does not change it. Select a saved place to change the
+default. All Locations opens direct reports for each saved place or the combined summary.
+
+After an app update, "What's New" is shown once for that version. Choose Release Notes from
+the main menu to review current or historical changes.
 
 Settings controls temperature and wind units, forecast length, report details, alert sound,
 minimum severity, muted alert names, and history years.

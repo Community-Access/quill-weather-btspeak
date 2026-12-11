@@ -38,6 +38,8 @@ from bt_weather.extras import (
     outlook_at,
     parse_pollen,
 )
+from bt_weather import __version__
+from bt_weather.release_notes import RELEASE_NOTES, release_note_lines
 
 
 LOCATION = WeatherLocation(
@@ -84,6 +86,52 @@ def test_report_round_trip_preserves_evidence() -> None:
     assert restored.alerts[0].event == "Severe Thunderstorm Warning"
     assert restored.report_evidence.status == ReportStatus.CURRENT
     assert restored.alert_evidence.status == AlertStatus.CURRENT
+
+
+def test_new_locations_keep_the_first_default_until_the_user_changes_it() -> None:
+    second_location = WeatherLocation(
+        identifier="second",
+        name="Phoenix, Arizona, US",
+        latitude=33.4484,
+        longitude=-112.0740,
+        country_code="US",
+        timezone="America/Phoenix",
+    )
+    third_location = WeatherLocation(
+        identifier="third",
+        name="Denver, Colorado, US",
+        latitude=39.7392,
+        longitude=-104.9903,
+        country_code="US",
+        timezone="America/Denver",
+    )
+    with tempfile.TemporaryDirectory() as temporary:
+        service = WeatherService(WeatherStore(Path(temporary)), FixtureWeatherProvider())
+        first = service.add_location(LOCATION)
+        second = service.add_location(second_location)
+
+        assert service.primary_id == first.identifier
+        assert service.set_primary(second.identifier)
+
+        service.add_location(third_location)
+        assert service.primary_id == second.identifier
+
+
+def test_seen_release_version_is_persisted_separately() -> None:
+    with tempfile.TemporaryDirectory() as temporary:
+        store = WeatherStore(Path(temporary))
+        assert store.load_seen_release_version() == ""
+
+        store.save_seen_release_version("0.2")
+
+        restored = WeatherStore(Path(temporary))
+        assert restored.load_seen_release_version() == "0.2"
+        assert restored.settings_path.exists() is False
+
+
+def test_current_version_is_in_the_release_history() -> None:
+    assert __version__ in RELEASE_NOTES
+    assert release_note_lines("0.1")[0] == "Quill Weather 0.1"
 
 
 def test_provider_failure_uses_explicit_stale_cache() -> None:

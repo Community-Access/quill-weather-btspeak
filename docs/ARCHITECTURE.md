@@ -38,7 +38,7 @@ Provider parsing and source access:
 
 ### `alert_sources.py`
 
-Region-specific alert adapters and GeoJSON point-in-shape logic. Version 0.1 supports
+Region-specific alert adapters and GeoJSON point-in-shape logic. The app supports
 Environment and Climate Change Canada in addition to the NWS source in `providers.py`.
 
 ### `history.py`, `date_query.py`, and `history_render.py`
@@ -66,6 +66,12 @@ Atomic persistence for:
 - last report;
 - provider status;
 - notified alert IDs.
+- last-seen app version for the one-time release notice.
+
+### `release_notes.py`
+
+Version-keyed release history used by both the startup "What's New" viewer and the main-menu
+Release Notes browser.
 
 ### `service.py`
 
@@ -112,6 +118,8 @@ Native BT UI:
 - confirmation;
 - immediate alert speech;
 - local help context.
+- once-per-version "What's New" and historical Release Notes;
+- direct saved-location navigation.
 
 ## Alert delivery sequence
 

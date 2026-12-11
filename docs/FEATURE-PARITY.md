@@ -2,15 +2,16 @@
 
 ## Scope
 
-This table compares Quill Weather 3.x with the native BT Speak 0.1 project. Windows-only
+This table compares Quill Weather 3.x with the native BT Speak 0.2 project. Windows-only
 surfaces are intentionally replaced or omitted rather than simulated.
 
-| Feature | Quill Weather | BT Speak 0.1 | Notes |
+| Feature | Quill Weather | BT Speak 0.2 | Notes |
 | --- | --- | --- | --- |
 | Current conditions | Yes | Yes | Open-Meteo |
 | Hourly forecast | Yes | Yes | 1-48 hours |
 | Daily/extended forecast | Yes | Yes | 1-10 days |
 | Saved/default locations | Yes | Yes | Private BT project data |
+| Browse saved locations | Yes | Yes | All Locations menu supports direct reports and all summaries |
 | Current-location shortcut | Yes | Yes | Public-IP BTSpeak geolocation; no GPS claim |
 | Location search | Yes | Yes | Open-Meteo with simple-query retry |
 | U.S. NWS alerts | Yes | Yes | Point, active-alert, station, and text products |
@@ -48,9 +49,11 @@ surfaces are intentionally replaced or omitted rather than simulated.
 | Weather around user | Yes | Yes | 40/80 km sampled directions |
 | Warmer/colder than usual | Yes | Yes | Open-Meteo same-date history |
 | Compact report style | Yes | Yes | Sentences or compact |
-| Multiple/all locations report | Yes | Yes | Sequential structured viewer |
+| Multiple/all locations report | Yes | Yes | Direct location entries plus the combined summary |
+| Version-aware What's New | Yes | Yes | Shown once per installed version |
+| Historical release notes | Yes | Yes | Available from the main menu |
 | NOAA Weather Radio | Yes, integrated | No | Separate media product |
-| AI weather chat | Yes | No | Not a safety-critical BT 0.1 priority |
+| AI weather chat | Yes | No | Outside the current BT Speak scope |
 | Portable backup | Yes | Partial | Atomic JSON; no UI import/export |
 | Windows tray | Yes | Not applicable | Windows only |
 | Desktop GUI | Yes | Not in scope | Native BT UI is the product |
@@ -62,7 +65,8 @@ surfaces are intentionally replaced or omitted rather than simulated.
 - ECCC alert parsing in addition to U.S. NWS alerts;
 - native form controls and read-only viewers;
 - exact Quill cue, deduplication, muted terms, severity, and repeat settings;
-- a product-specific, packaged request for managed scheduler and notification APIs.
+- a product-specific, packaged request for managed scheduler and notification APIs;
+- version-aware first-launch notes and an in-app release history.
 
 ## What should not be copied
 

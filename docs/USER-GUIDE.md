@@ -36,11 +36,19 @@ The main menu contains:
 - Weather History
 - More Weather
 - Locations
+- Release Notes
 - Settings
 - Test Alert
 - Provider Status
 
 Press Enter or Dot 8 to activate the selected row. Press Z-Chord or Escape to leave the current menu level.
+
+## What's New and Release Notes
+
+After installing a new version, the app opens that version's "What's New" viewer once. When
+you close it, the app remembers the version in its private app data. It will not open again
+until a newer version is installed. Choose Release Notes from the main menu at any time to
+review the current or historical release notes.
 
 ## Add a location
 
@@ -48,13 +56,23 @@ Press Enter or Dot 8 to activate the selected row. Press Z-Chord or Escape to le
 2. Choose Add Location.
 3. Type a city, place, or postal code.
 4. Choose from the returned locations.
-5. The saved place becomes the default when requested.
+5. The first saved place becomes the default automatically. Adding later places does not
+   change the current default.
+
+To change the default, open Locations and select the saved place to use. The app confirms
+whether the default changed when a new place is saved.
 
 If Open-Meteo cannot match a phrase such as a full city and state together, the app retries with a simpler city-name query. A response with no matching places is reported as no match, not as a network failure.
 
 Choose Use Current Location to ask BTSpeak geolocation for a location. This is based on the
 device's public network address, is cached, and is not GPS. Review the returned city before
 using it as the default.
+
+## All Locations
+
+Choose All Locations to open a menu with Read All Summaries and one action for each saved
+location. Read All Summaries preserves the combined report. Choose a location to read its
+full weather summary directly; the selected location is not made the default.
 
 ## Current Weather
 
@@ -251,7 +269,7 @@ Try:
 
 ### Alerts say “not available”
 
-The 0.1 implementation uses NWS alerts for covered U.S. areas and Environment Canada for
+The app uses NWS alerts for covered U.S. areas and Environment Canada for
 covered Canadian areas. Other countries are reported as unsupported rather than clear.
 
 ### Alerts could not be checked

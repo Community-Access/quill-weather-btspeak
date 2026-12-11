@@ -28,6 +28,7 @@ Quill Weather for BT Speak uses option 2: the native BT UI model. It does not dr
 - S: Settings
 - T: Test Alert
 - P: Provider Status
+- R: Release Notes
 
 ### Forms
 
@@ -102,3 +103,7 @@ Test Alert is clearly identified as a test and does not use a real provider resu
 13. Cancel Current Location after the returned city is spoken.
 14. Confirm History uses speech-ready dates, units, and source credits.
 15. Confirm a muted alert term is not sounded, spoken, or shown through the alert path.
+16. On the first launch of a version, navigate and dismiss the "What's New" viewer; restart
+    and confirm it is not shown again for that version.
+17. Open Release Notes and review both current and historical entries.
+18. Browse All Locations, open a saved location, and confirm the default is unchanged.

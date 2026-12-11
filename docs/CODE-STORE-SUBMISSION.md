@@ -2,10 +2,10 @@
 
 ## Status
 
-The latest 0.1 source is deployed as a Store-source copy. The final wheel has been built on
-the BT Speak and passes its exact layout, dependency, privilege, and forbidden-file checks.
-It has not been submitted to the Code Store, because the author should complete the manual
-on-device UI walkthrough and submit from BT Code.
+Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is prepared in the
+Windows development source and passes the simulator and unit checks. It is not yet verified
+on a physical BT Speak or submitted to the Code Store. Complete device testing and the
+device-side packaging checks before submitting 0.2 from BT Code.
 
 The wheel must contain exactly:
 
@@ -53,7 +53,7 @@ quill-weather/
     docs/
     help/
     sounds/
-quill_weather-0.1.dist-info/
+quill_weather-0.2.dist-info/
 ```
 
 The wheel record name uses underscores because Python packaging normalizes hyphens, while the Code Store moves the `quill-weather` project folder into the Projects directory.
@@ -64,8 +64,10 @@ The wheel record name uses underscores because Python packaging normalizes hyphe
 2. Confirm:
    - `main.py` starts;
    - Locations can add and select a place;
+   - adding a later location preserves the current default;
    - Current Weather, Active Alerts, All Locations, Hourly Forecast, History, More Weather,
      Settings, and Test Alert work;
+   - first-launch "What's New" appears once and Release Notes opens historical entries;
    - the exact Quill alert sound plays;
    - duplicate refreshes do not replay an alert;
    - help opens with H-Chord;
@@ -101,6 +103,9 @@ For the current final wheel, the verified checks are:
 - `dependency_complete=True`;
 - the managed-background request is present;
 - tests, simulator profiles, and private JSON state are absent.
+
+Those verified checks describe the accepted 0.1 wheel. The 0.2 wheel still needs the
+device-side Code Store layout, dependency, privilege, and forbidden-file checks.
 
 ## Submit from the device
 
@@ -142,7 +147,8 @@ delivery.
 
 ## Versioning
 
-- Current local version: `0.1`
+- Current local version: `0.2`
+- Version 0.1 was accepted and published; 0.2 remains pending device testing and submission.
 - BT Code asks the store for the next free version.
 - Increment the version for every uploaded change, including documentation or sound-only changes.
 

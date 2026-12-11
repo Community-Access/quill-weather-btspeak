@@ -9,6 +9,11 @@ simulator tests from the Windows development source:
 C:\bt\.venv-btspeak\Scripts\pytest.exe C:\bt\btspeak-weather
 C:\bt\.venv-btspeak\Scripts\btsim.exe test C:\bt\btspeak-weather `
   --scenario C:\bt\btspeak-weather\scenario.json
+$profile = Join-Path $env:TEMP ("quill-weather-v02-" + [guid]::NewGuid())
+C:\bt\.venv-btspeak\Scripts\btsim.exe test C:\bt\btspeak-weather `
+  --scenario C:\bt\btspeak-weather\scenario.json --profile-dir $profile
+C:\bt\.venv-btspeak\Scripts\btsim.exe test C:\bt\btspeak-weather `
+  --scenario C:\bt\btspeak-weather\scenario-returning-launch.json --profile-dir $profile
 ```
 
 Covered:
@@ -24,6 +29,9 @@ Covered:
 - WAV channels/sample width/rate/duration;
 - persisted alert-ID deduplication;
 - native menu/view/form event sequence.
+- new-version "What's New" display and same-version suppression across launches;
+- current and historical release-note navigation;
+- location menu browsing and preservation of the default when adding locations.
 - natural-date, past-day, same-date, range, cache, and normal-temperature behavior;
 - around-me movement geometry and speech text;
 - pollen/marine parsing;
@@ -63,6 +71,8 @@ Verify:
 ### Main menu
 
 - all shortcuts;
+- first-launch "What's New" appears once per installed version;
+- Release Notes opens current and historical entries;
 - wrap and boundary behavior;
 - Z-Chord/Escape;
 - F10/M-Chord where relevant;
@@ -72,6 +82,9 @@ Verify:
 
 - add city;
 - postal code;
+- first saved location becomes the default;
+- adding another location preserves the current default;
+- selecting a location explicitly changes the default;
 - no match;
 - cancel;
 - default;
@@ -87,6 +100,7 @@ Verify:
 - provider unsupported;
 - no current observation.
 - All Locations partial failure;
+- direct saved-location report and the combined All Locations summary;
 - Current Location result review;
 - past-date, same-date, and range input.
 
@@ -142,7 +156,7 @@ Verify:
 
 ### Managed background capability
 
-In 0.1, verify:
+In the current release, verify:
 
 - Provider Status says closed-project monitoring is unavailable;
 - no systemd unit or daemon is created;
@@ -186,7 +200,7 @@ When repeat count is greater than one, the repeated file must contain identical 
 - a history or storm result with no source attribution;
 - a GPS claim for BTSpeak public-IP geolocation.
 
-## Final 0.1 verification status
+## Historical 0.1 verification status
 
 Completed:
 
@@ -198,7 +212,20 @@ Completed:
 - the packaged managed-background request and all Weather docs were found in the wheel;
 - tests, simulator profiles, and private JSON data were absent from the wheel.
 
-Still manual before submission:
+Those checks preceded the 0.1 Code Store acceptance. Physical UI checks were performed as
+part of its release process.
+
+## 0.2 verification status
+
+Windows unit tests and simulator scenarios are run from the development source. The fresh
+profile scenario verifies the upgrade notice and release-note navigation; the returning
+launch scenario reuses that profile to verify that the notice is not repeated. Physical
+BT Speak testing and the device-side Code Store checks remain pending.
+
+The current 0.2 checks passed: 22 pytest tests, `btsim check`, the fresh-profile scenario,
+the returning-launch scenario, and a Windows wheel build with application and documentation
+contents verified. These checks do not replace physical BT Speak or BT Code submission
+validation.
 
 - complete the full physical BT Speak keyboard/speech/Braille/audio walkthrough;
 - verify every rich feature in its real menu context;

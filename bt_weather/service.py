@@ -31,7 +31,12 @@ class WeatherService:
             self.locations[0] if self.locations else None,
         )
 
-    def add_location(self, location: WeatherLocation, *, make_primary: bool = True) -> WeatherLocation:
+    def add_location(
+        self,
+        location: WeatherLocation,
+        *,
+        make_primary: bool = False,
+    ) -> WeatherLocation:
         existing = next(
             (
                 saved
@@ -78,6 +83,13 @@ class WeatherService:
         self.primary_id = identifier
         self._save_locations()
         return True
+
+    @property
+    def seen_release_version(self) -> str:
+        return self.store.load_seen_release_version()
+
+    def mark_release_version_seen(self, version: str) -> None:
+        self.store.save_seen_release_version(version)
 
     def search_locations(self, query: str):
         return self.provider.search_locations(query)

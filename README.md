@@ -29,8 +29,12 @@ The complete BTSpeak-specific documentation is in [docs](./docs):
 - [Platform background-work request](./docs/PLATFORM-BACKGROUND-REQUEST.md)
 - [Background alert feasibility](./docs/BACKGROUND-FEASIBILITY.md)
 
-## What works in 0.1
+## What works in 0.2
 
+- browse saved locations individually or read all summaries;
+- keep the current default location when adding additional cities;
+- show version-specific "What's New" once after the first launch of each version;
+- browse current and historical release notes from the main menu;
 - search and save locations with Open-Meteo Geocoding;
 - Open-Meteo current, hourly, daily, UV, sunrise, and sunset source data;
 - saved current-location detection through BTSpeak geolocation (public IP, not GPS);
@@ -55,6 +59,9 @@ The complete BTSpeak-specific documentation is in [docs](./docs):
 - the existing Quill Weather alert sound, bundled as a 0.9-second WAV under its MIT notice;
 - configurable cue repetition and persisted alert-ID deduplication;
 - a Test Alert action for sound, speech, Braille request, and full details.
+
+Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is prepared for
+testing; physical-device verification and Code Store submission are still pending.
 
 ## Current limitations
 
@@ -134,7 +141,7 @@ The built project has no third-party dependencies; Open-Meteo, geocoding, and NW
 Use this for:
 
 - local testing;
-- the 0.1 application;
+- the 0.2 application;
 - Code Store distribution;
 - source-visible user projects;
 - sandbox-safe UI/network/data behavior.

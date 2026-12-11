@@ -2,6 +2,36 @@
   "name": "View current weather and one alert",
   "steps": [
     {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "o"
+    },
+    {
+      "kind": "menu",
+      "action": "activate"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "next"
+    },
+    {
+      "kind": "menu",
+      "action": "activate"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "cancel"
+    },
+    {
       "kind": "menu",
       "action": "shortcut",
       "value": "c"
@@ -114,10 +144,45 @@
     },
     {
       "kind": "menu",
+      "action": "shortcut",
+      "value": "r"
+    },
+    {
+      "kind": "menu",
+      "action": "activate"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "next"
+    },
+    {
+      "kind": "menu",
+      "action": "activate"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "cancel"
+    },
+    {
+      "kind": "menu",
       "action": "cancel"
     }
   ],
   "expect": [
+    {
+      "kind": "lines.viewed",
+      "contains": "What's New in Quill Weather 0.2"
+    },
+    {
+      "kind": "lines.viewed",
+      "contains": "Quill Weather 0.1"
+    },
     {
       "kind": "lines.viewed",
       "contains": "Weather for Tucson"
