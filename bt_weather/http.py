@@ -6,7 +6,6 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-
 USER_AGENT = "QuillWeatherBTSpeak/0.2"
 
 

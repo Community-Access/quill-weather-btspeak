@@ -4,8 +4,7 @@ from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 from bt_weather.astronomy import moon_for_day
-
-from bt_weather.models import AlertStatus, ReportStatus, WeatherAlert, WeatherReport
+from bt_weather.models import AlertStatus, WeatherAlert, WeatherReport
 from bt_weather.storage import WeatherSettings
 
 
@@ -107,8 +106,7 @@ def current_report_lines(
         )
         if current.wind_gust_mph is not None:
             gust = wind(current.wind_gust_mph, None, settings.wind_unit)
-            if gust.startswith("at "):
-                gust = gust[3:]
+            gust = gust.removeprefix("at ")
             lines.append(f"Gusts reach {gust}.")
         if current.cloud_cover_percent is not None:
             lines.append(f"Cloud cover is {round(current.cloud_cover_percent):.0f} percent.")
@@ -275,7 +273,7 @@ def source_lines(report: WeatherReport) -> list[str]:
 
 def friendly_time(value: str) -> str:
     try:
-        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        moment = datetime.fromisoformat(value)
     except (TypeError, ValueError):
         return value
     if moment.tzinfo is None:

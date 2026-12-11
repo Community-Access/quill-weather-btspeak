@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from bt_weather.history import HistoryDay, HistoryHour, HistoryResult
 from bt_weather.models import (
+    AirQuality,
     AlertEvidence,
     AlertStatus,
-    AirQuality,
     CurrentConditions,
     DailyPeriod,
     HourlyPeriod,
@@ -16,7 +17,6 @@ from bt_weather.models import (
     WeatherLocation,
     WeatherReport,
 )
-from bt_weather.history import HistoryDay, HistoryHour, HistoryResult
 
 
 class FixtureWeatherProvider:

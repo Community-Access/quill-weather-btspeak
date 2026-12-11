@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from bt_weather import date_query
 from bt_weather.date_query import DateQueryError
@@ -111,9 +112,10 @@ class HistoryCache:
         if item is None:
             return None
         record, fetched = item
-        if day >= today - timedelta(days=SETTLING_DAYS):
-            if day == today or now - fetched >= SETTLING_TTL_SECONDS:
-                return None
+        if day >= today - timedelta(days=SETTLING_DAYS) and (
+            day == today or now - fetched >= SETTLING_TTL_SECONDS
+        ):
+            return None
         return record
 
     def put_day(self, record: HistoryDay, now: float) -> None:

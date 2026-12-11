@@ -148,8 +148,10 @@ def range_lines(
     highs = [row.high_c for row in rows if row.high_c is not None]
     lows = [row.low_c for row in rows if row.low_c is not None]
     lines = [
-        f"{friendly_date(rows[0].date)} to {friendly_date(rows[-1].date)} in {result.place}. "
-        f"{len(rows)} days found."
+        (
+            f"{friendly_date(rows[0].date)} to {friendly_date(rows[-1].date)} in {result.place}. "
+            f"{len(rows)} days found."
+        )
     ]
     if highs and lows:
         lines.append(

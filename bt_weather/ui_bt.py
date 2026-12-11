@@ -11,10 +11,9 @@ from pathlib import Path
 from BTSpeak import dialogs, host
 from BTSpeak.dialogs import DynamicMenuDialog, DynamicMenuItem, InputField
 
-from bt_weather import __version__
-from bt_weather import alert_sound
-from bt_weather import date_query
+from bt_weather import __version__, alert_sound, date_query
 from bt_weather.date_query import DateQueryError
+from bt_weather.history_render import past_day_lines, range_lines, same_date_lines
 from bt_weather.http import HttpError
 from bt_weather.models import WeatherAlert, WeatherLocation, WeatherReport
 from bt_weather.release_notes import RELEASE_NOTES, release_note_lines, release_versions
@@ -26,7 +25,6 @@ from bt_weather.render import (
     hourly_lines,
     source_lines,
 )
-from bt_weather.history_render import past_day_lines, range_lines, same_date_lines
 from bt_weather.service import WeatherService
 
 
@@ -214,7 +212,7 @@ class WeatherUI:
             from BTSpeak import geolocation
 
             found = geolocation.get_location()
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - platform failures must be reported to the user.
             self.logger.warning("current location failed: %s", type(error).__name__)
             return "The current location could not be determined."
         label = ", ".join(
@@ -657,8 +655,10 @@ class WeatherUI:
         return [
             "Background alert checks: unavailable in the current BT Code sandbox.",
             "Alerts are checked only while this project is open.",
-            "The package includes a Blazie platform request for a managed scheduler "
-            "and accessible deduplicated notifications.",
+            (
+                "The package includes a Blazie platform request for a managed scheduler "
+                "and accessible deduplicated notifications."
+            ),
             "No background service is installed by this project.",
         ]
 

@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from bt_weather.models import (
+    AirQuality,
     AlertEvidence,
     AlertStatus,
-    AirQuality,
     CurrentConditions,
     DailyPeriod,
     HourlyPeriod,
@@ -42,7 +42,7 @@ class WeatherSettings:
     show_local_time: bool = True
     muted_alert_events: list[str] = dataclasses.field(default_factory=list)
 
-    def normalized(self) -> "WeatherSettings":
+    def normalized(self) -> WeatherSettings:
         if self.temperature_unit not in {"F", "C"}:
             self.temperature_unit = "F"
         if self.wind_unit not in {"mph", "km/h", "kts", "m/s"}:
@@ -108,9 +108,10 @@ class WeatherStore:
         for field in dataclasses.fields(settings):
             name = field.name
             value = raw.get(name)
-            if isinstance(value, type(getattr(settings, name))) and not isinstance(value, bool):
-                setattr(settings, name, value)
-            elif isinstance(getattr(settings, name), bool) and isinstance(value, bool):
+            current = getattr(settings, name)
+            if (isinstance(value, type(current)) and not isinstance(value, bool)) or (
+                isinstance(current, bool) and isinstance(value, bool)
+            ):
                 setattr(settings, name, value)
         return settings.normalized()
 

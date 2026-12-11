@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import Iterable
 
-from bt_weather.http import HttpError
 from bt_weather.history import HistoryProvider
+from bt_weather.http import HttpError
 from bt_weather.models import AlertStatus, ReportStatus, WeatherLocation, WeatherReport
 from bt_weather.providers import WeatherProvider
-from bt_weather.storage import WeatherSettings, WeatherStore
+from bt_weather.storage import WeatherStore
 
 
 class WeatherService:

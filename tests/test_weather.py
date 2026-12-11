@@ -6,28 +6,8 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-
-from bt_weather.fixtures import FixtureWeatherProvider
-from bt_weather.http import HttpError
-from bt_weather.models import (
-    AlertStatus,
-    ReportStatus,
-    WeatherLocation,
-)
-from bt_weather.providers import OpenMeteoNwsProvider, parse_alerts, parse_forecast
-from bt_weather.render import (
-    alert_summary_lines,
-    current_report_lines,
-    source_lines,
-)
-from bt_weather.service import WeatherService
-from bt_weather.storage import WeatherSettings, WeatherStore
+from bt_weather import __version__, date_query
 from bt_weather.alert_sound import ensure_sound
-from bt_weather import date_query
-from bt_weather.fixtures import FixtureHistoryProvider
-from bt_weather.history import HistoryResult, parse_daily, parse_past_day
-from bt_weather.history_render import past_day_lines, same_date_lines, range_lines
-from bt_weather.providers import parse_air_quality
 from bt_weather.alert_sources import parse_canadian_alerts
 from bt_weather.extras import (
     AroundSample,
@@ -38,9 +18,29 @@ from bt_weather.extras import (
     outlook_at,
     parse_pollen,
 )
-from bt_weather import __version__
+from bt_weather.fixtures import FixtureHistoryProvider, FixtureWeatherProvider
+from bt_weather.history import parse_past_day
+from bt_weather.history_render import past_day_lines, range_lines, same_date_lines
+from bt_weather.http import HttpError
+from bt_weather.models import (
+    AlertStatus,
+    ReportStatus,
+    WeatherLocation,
+)
+from bt_weather.providers import (
+    OpenMeteoNwsProvider,
+    parse_air_quality,
+    parse_alerts,
+    parse_forecast,
+)
 from bt_weather.release_notes import RELEASE_NOTES, release_note_lines
-
+from bt_weather.render import (
+    alert_summary_lines,
+    current_report_lines,
+    source_lines,
+)
+from bt_weather.service import WeatherService
+from bt_weather.storage import WeatherSettings, WeatherStore
 
 LOCATION = WeatherLocation(
     identifier="test",

@@ -3,12 +3,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from bt_weather.http import HttpError, get_json, query_url
 from bt_weather.alert_sources import canada_url, parse_canadian_alerts
+from bt_weather.http import HttpError, get_json, query_url
 from bt_weather.models import (
+    AirQuality,
     AlertEvidence,
     AlertStatus,
-    AirQuality,
     CurrentConditions,
     DailyPeriod,
     HourlyPeriod,
@@ -77,40 +77,15 @@ class OpenMeteoNwsProvider:
                 {
                     "latitude": location.latitude,
                     "longitude": location.longitude,
-                    "current": ",".join(
-                        (
-                            "temperature_2m",
-                            "relative_humidity_2m",
-                            "apparent_temperature",
-                            "is_day",
-                            "precipitation",
-                            "rain",
-                            "snowfall",
-                            "weather_code",
-                            "cloud_cover",
-                            "pressure_msl",
-                            "wind_speed_10m",
-                            "wind_direction_10m",
-                            "wind_gusts_10m",
-                        )
+                    "current": (
+                        "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,"
+                        "precipitation,rain,snowfall,weather_code,cloud_cover,pressure_msl,"
+                        "wind_speed_10m,wind_direction_10m,wind_gusts_10m"
                     ),
-                    "hourly": ",".join(
-                        (
-                            "temperature_2m",
-                            "precipitation_probability",
-                            "weather_code",
-                        )
-                    ),
-                    "daily": ",".join(
-                        (
-                            "weather_code",
-                            "temperature_2m_max",
-                            "temperature_2m_min",
-                            "sunrise",
-                            "sunset",
-                            "uv_index_max",
-                            "precipitation_probability_max",
-                        )
+                    "hourly": "temperature_2m,precipitation_probability,weather_code",
+                    "daily": (
+                        "weather_code,temperature_2m_max,temperature_2m_min,sunrise,"
+                        "sunset,uv_index_max,precipitation_probability_max"
                     ),
                     "temperature_unit": "fahrenheit",
                     "wind_speed_unit": "mph",

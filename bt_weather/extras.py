@@ -3,11 +3,10 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Any
 
-from bt_weather.http import HttpError, get_json, query_url
 from bt_weather.alert_sources import geometry_contains
+from bt_weather.http import HttpError, get_json, query_url
 from bt_weather.models import WeatherLocation
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"

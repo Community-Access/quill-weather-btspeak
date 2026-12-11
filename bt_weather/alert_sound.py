@@ -4,7 +4,6 @@ import os
 import wave
 from pathlib import Path
 
-
 SOURCE_SOUND = (
     Path(__file__).resolve().parent.parent
     / "sounds"
