@@ -149,7 +149,12 @@ class KeylessExtrasProvider:
                 },
             )
         )
-        return around_text(parse_around(raw, location), metric=False, compact=compact)
+        return around_text(
+            parse_around(raw, location),
+            metric=False,
+            compact=compact,
+            expected_points=len(points),
+        )
 
     def pollen(self, location: WeatherLocation, *, compact: bool = False) -> str | list[str]:
         if not in_europe(location.latitude, location.longitude):
@@ -408,7 +413,9 @@ def around_text(
     *,
     metric: bool,
     compact: bool = False,
+    expected_points: int | None = None,
 ) -> list[str]:
+    incomplete = expected_points is not None and len(samples) < expected_points
     here = next((sample for sample in samples if sample.bearing is None), None)
     lines: list[str] = []
     if here is not None:
@@ -423,11 +430,21 @@ def around_text(
         if sample.bearing not in nearest or sample.kilometres < nearest[sample.bearing].kilometres:
             nearest[sample.bearing] = sample
     if not nearest:
-        lines.append(
-            f"Nearby precipitation: none within about {_distance(max(RINGS_KM), metric)}"
-            if compact
-            else f"No rain or snow within about {_distance(max(RINGS_KM), metric)} in any direction."
-        )
+        if incomplete:
+            lines.append(
+                "Nearby precipitation: incomplete coverage; none reported at checked points."
+                if compact
+                else (
+                    "Nearby precipitation could not be fully checked; no rain or snow was "
+                    "reported at the available sample points."
+                )
+            )
+        else:
+            lines.append(
+                f"Nearby precipitation: none within about {_distance(max(RINGS_KM), metric)}"
+                if compact
+                else f"No rain or snow within about {_distance(max(RINGS_KM), metric)} in any direction."
+            )
         return lines
     for sample in sorted(nearest.values(), key=lambda item: (item.kilometres, item.bearing or 0)):
         line = (
@@ -448,6 +465,10 @@ def around_text(
     else:
         lines.append(
             "Movement is judged from the wind at each place, so treat it as a rough guide."
+        )
+    if incomplete:
+        lines.append(
+            "Nearby coverage is incomplete; some sample points were unavailable."
         )
     return lines
 
@@ -676,7 +697,8 @@ def _speed_kmh(value: float | None, unit: str) -> float | None:
 def station_text(reading: NwsReading, *, compact: bool = False) -> str:
     lead = f"Right now at {reading.station}" if reading.station else "Right now at the nearest station"
     if reading.temperature_c is None:
-        return lead + " no usable temperature was reported just now."
+        result = lead + " no usable temperature was reported just now."
+        return result if reading.wind_kmh is not None else result + " Wind was not reported."
     if compact:
         lines = [f"Station: {reading.station or 'nearest station'}"]
         lines.append(
@@ -688,6 +710,8 @@ def station_text(reading: NwsReading, *, compact: bool = False) -> str:
             wind = round(reading.wind_kmh / 1.609344)
             heading = direction(reading.wind_degrees) if reading.wind_degrees is not None else "unknown direction"
             lines.append(f"Wind: {heading}, {wind} miles per hour")
+        else:
+            lines.append("Wind: not reported")
         if reading.gust_kmh is not None:
             lines.append(f"Gust: {round(reading.gust_kmh / 1.609344)} miles per hour")
         if reading.humidity is not None:
@@ -702,6 +726,8 @@ def station_text(reading: NwsReading, *, compact: bool = False) -> str:
         wind = round(reading.wind_kmh / 1.609344)
         heading = direction(reading.wind_degrees) + " " if reading.wind_degrees is not None else ""
         pieces.append(f"wind {heading}{wind} miles per hour")
+    else:
+        pieces.append("wind not reported")
     sentence = lead + ": " + ", ".join(pieces) + "."
     if reading.observed_at:
         sentence += f" Observed {reading.observed_at}."

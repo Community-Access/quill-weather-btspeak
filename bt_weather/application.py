@@ -23,7 +23,11 @@ def run(*, fixtures: bool = False) -> None:
     log = script.start_log(name="quill-weather-btspeak")
     data_dir = host.app_data_path("quill-weather-btspeak")
     store = WeatherStore(data_dir)
-    provider = FixtureWeatherProvider() if fixtures else OpenMeteoNwsProvider()
+    provider = (
+        FixtureWeatherProvider()
+        if fixtures
+        else OpenMeteoNwsProvider(data_dir / "weather-geocoding-cache.json")
+    )
     history_provider = FixtureHistoryProvider() if fixtures else None
     extras_provider = FixtureExtrasProvider() if fixtures else KeylessExtrasProvider()
     alert_browser_provider = FixtureAlertBrowser() if fixtures else AlertBrowser(data_dir)

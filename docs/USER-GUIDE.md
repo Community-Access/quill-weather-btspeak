@@ -56,16 +56,22 @@ review the current or historical release notes.
 ## Add a location
 
 1. Choose Locations.
-2. Choose Add Location.
-3. Type a city, place, postal code, or latitude and longitude.
-4. Choose from the returned locations.
+2. Choose Add Location to search, or Browse Countries to use the bundled offline city list.
+3. Search with a city, address, postal code, latitude/longitude, or a U.S. NWS forecast-zone
+   or county code such as `MDZ013` or `MDC031`.
+4. If several search results are returned, choose the intended place. A single result is
+   saved directly. Browse Countries asks for a country and then a city.
 5. The first saved place becomes the default automatically. Adding later places does not
    change the current default.
 
-To change the default, open Locations and select the saved place to use. The app confirms
-whether the default changed when a new place is saved.
+An already-saved place is identified instead of being added a second time. To change the
+default, open Locations and select the saved place to use.
 
-If Open-Meteo cannot match a phrase such as a full city and state together, the app retries with a simpler city-name query. A response with no matching places is reported as no match, not as a network failure.
+Location search first uses OpenStreetMap's Nominatim search, then falls back to Open-Meteo
+when no place is found or Nominatim is unavailable. A five-digit U.S. ZIP can also use
+Zippopotam.us when no matching U.S. postal result is returned. Searches are user-initiated,
+rate-limited, and cached privately; the result identifies its location source. Nominatim
+results credit OpenStreetMap contributors.
 
 Choose Use Current Location to ask BTSpeak geolocation for a location. This is based on the
 device's public network address, is cached, and is not GPS. Review the returned city before
@@ -137,10 +143,13 @@ Choose Browse Alerts for on-demand regional results:
 - a country-wide MeteoAlarm feed;
 - a searched location, using the available point provider or country feed.
 
-Browser filters for severity, hazard, and text are independent from saved alert-watch
-settings. Select a result to open provider details where available. The result identifies
-its provider, coverage, status, and checked time. Cached Norway and MeteoAlarm results are
-labeled stale if refresh fails. MeteoAlarm alerts cover the selected country, may be delayed,
+Browser filters for severity, hazard category, specific event, and text are independent from
+saved alert-watch settings. Choose Hazard Summary to hear per-event alert counts, affected
+areas, and the earliest known expiry. Use Save these browser-filter defaults to remember the
+filter choices separately from alert monitoring settings. Select an alert to open provider
+details where available. Results identify the provider, coverage, status, and checked time.
+Previously checked regional and point results are labeled stale and retain their original
+checked time if refresh fails. MeteoAlarm alerts cover the selected country, may be delayed,
 and include the provider's disclaimer and national issuer attribution; they are not
 location-specific.
 

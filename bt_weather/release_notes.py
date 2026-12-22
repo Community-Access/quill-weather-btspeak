@@ -3,9 +3,12 @@ from __future__ import annotations
 RELEASE_NOTES: dict[str, tuple[str, ...]] = {
     "1.0": (
         "Browse active alerts by U.S. region or state, across Canada, in Norway, by MeteoAlarm country, or for a searched place.",
-        "Filter alert-browser results independently by severity, hazard, and text; open provider details and review source, coverage, status, and checked time.",
-        "Norway and MeteoAlarm feeds are cached with explicit stale-data labeling. MeteoAlarm results are country-wide, may be delayed, and retain the provider's official disclaimer and issuer attribution.",
+        "Filter alert-browser results by severity, hazard category, event, and text; optionally save browser-only defaults, open provider details, and review source, coverage, status, and checked time.",
+        "Use Hazard Summary to review alert counts, affected areas, and earliest known expiry; stale regional and point results retain their original checked time.",
+        "MeteoAlarm results are country-wide, may be delayed, and retain the provider's official disclaimer and issuer attribution.",
+        "Search worldwide by place, address, or postal code with credited OpenStreetMap/Nominatim results and Open-Meteo fallback; search U.S. ZIP codes and NWS zone/county codes, or browse bundled countries and cities offline.",
         "Enter latitude and longitude directly for place search. When coordinates have no country result, choose the alert provider and coverage explicitly.",
+        "Get a duplicate notice rather than silently adding a saved location twice; a sole search result is saved without an unnecessary choice.",
         "Move saved locations one position at a time without changing which location is the default.",
         "Choose compact reports for current, hourly, daily, historical, alert, and additional-weather results.",
     ),

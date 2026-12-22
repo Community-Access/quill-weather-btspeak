@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,8 +9,8 @@ description = "Accessible BT Speak weather with forecasts, alerts, history, near
 requires-python = ">=3.11"
 dependencies = []
 readme = "README.md"
+license = "MIT"
 classifiers = [
-    "License :: OSI Approved :: MIT License",
     "Private :: Category :: Other",
     "Topic :: Other/Nonlisted Topic",
 ]
@@ -19,7 +19,7 @@ classifiers = [
 packages = [
     "quill-weather",
 ]
-include-package-data = true
+include-package-data = false
 
 [tool.setuptools.package-dir]
 quill-weather = "."

@@ -92,12 +92,18 @@ The lists below separate the original feature set from the additions in 0.2 and 
 ### 1.0 — Alert browsing and report parity
 
 - Browse active alerts by U.S. region or state, Canada, Norway, MeteoAlarm country, or a
-  searched place. Filter the independent browser results by severity, hazard, and text.
+- searched place. Filter independent browser results by severity, hazard category, event,
+  and text; optionally save browser-only filter defaults and open a hazard summary.
 - Open provider alert details and review the source, coverage, status, and checked time.
-  Norway and MeteoAlarm feeds use a cache with stale-result labeling; MeteoAlarm results are
-  country-wide and include the provider's delay disclaimer and issuer attribution.
-- Enter coordinates directly when searching. If a coordinate result has no country, choose
-  the alert provider and coverage explicitly.
+  Regional and point-alert browser results retain their original checked time when shown as
+  stale. MeteoAlarm results are country-wide and include the provider's delay disclaimer and
+  issuer attribution.
+- Search worldwide by place, address, and postal code with credited OpenStreetMap/Nominatim
+  results and Open-Meteo fallback; search by coordinates, five-digit U.S. ZIP, or NWS
+  forecast-zone/county code, or browse the bundled country/city gazetteer offline. If a
+  coordinate result has no country, choose the alert provider and coverage explicitly.
+- Get a duplicate notice instead of silently adding a saved location twice; a sole search
+  result is saved without an unnecessary choice.
 - Move a saved location up or down without changing the default location.
 - Use compact labeled output consistently across current, hourly, daily, historical,
   alert, and additional-weather reports.

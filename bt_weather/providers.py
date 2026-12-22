@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import dataclasses
+import json
+import re
+import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Protocol
 
 from bt_weather.alert_sources import canada_url, parse_canadian_alerts
@@ -21,6 +26,7 @@ from bt_weather.models import (
     as_float,
     safe_text,
 )
+from bt_weather.storage import location_from_dict, write_json_atomic
 from bt_weather.weather_codes import describe
 
 
@@ -35,11 +41,28 @@ class OpenMeteoNwsProvider:
     FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
     NWS_ALERT_URL = "https://api.weather.gov/alerts/active"
     AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+    NWS_ZONE_URL = "https://api.weather.gov/zones"
+    ZIP_LOOKUP_URL = "https://api.zippopotam.us/us/"
+    NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+    _NOMINATIM_TIMEOUT = 6
+    _NOMINATIM_INTERVAL_SECONDS = 1.0
+    _NOMINATIM_CACHE_TTL = 30 * 24 * 60 * 60
+    _NOMINATIM_EMPTY_TTL = 6 * 60 * 60
+    _NOMINATIM_CACHE_LIMIT = 100
+
+    def __init__(self, cache_path: Path | None = None) -> None:
+        self.nominatim_cache_path = cache_path
+        self._nominatim_cache: dict[str, tuple[float, list[WeatherLocation]]] = {}
+        self._nominatim_last_request = 0.0
+        self._nominatim_cache_loaded = False
 
     def search_locations(self, query: str) -> LocationResult:
         text = query.strip()
         if not text:
             return LocationResult(error="Enter a location.")
+        zone_code = _zone_code(text)
+        if zone_code:
+            return self._search_zone(zone_code)
         try:
             coordinates = _coordinates(text)
         except ValueError as error:
@@ -56,6 +79,58 @@ class OpenMeteoNwsProvider:
                     )
                 ]
             )
+        us_zip_search = len(text) == 5 and text.isascii() and text.isdigit()
+        last_error: HttpError | None = None
+        try:
+            places = self._search_nominatim(text)
+        except HttpError as error:
+            last_error = error
+            places = []
+        except (TypeError, ValueError) as error:
+            return LocationResult(error=str(error))
+
+        if places and not us_zip_search:
+            return LocationResult(
+                locations=places,
+                attribution="© OpenStreetMap contributors",
+            )
+        if us_zip_search and (not places or not any(item.country_code == "US" for item in places)):
+            try:
+                fallback = self._search_us_zip(text)
+            except HttpError as error:
+                fallback = None
+                if error.status != 404:
+                    last_error = error
+            if fallback is not None:
+                if any(
+                    item.country_code == "US"
+                    and abs(item.latitude - fallback.latitude) < 0.0001
+                    and abs(item.longitude - fallback.longitude) < 0.0001
+                    for item in places
+                ):
+                    return LocationResult(
+                        locations=places,
+                        attribution="© OpenStreetMap contributors",
+                    )
+                return LocationResult(
+                    locations=[*places, fallback],
+                    attribution=(
+                        "© OpenStreetMap contributors and Zippopotam.us"
+                        if places
+                        else "Zippopotam.us"
+                    ),
+                )
+            if places:
+                return LocationResult(
+                    locations=places,
+                    attribution="© OpenStreetMap contributors",
+                )
+        if places:
+            return LocationResult(
+                locations=places,
+                attribution="© OpenStreetMap contributors",
+            )
+
         candidates = [text]
         if "," in text:
             candidates.append(text.partition(",")[0].strip())
@@ -63,11 +138,11 @@ class OpenMeteoNwsProvider:
         if len(words) > 1:
             candidates.append(words[0])
         seen: set[str] = set()
-        try:
-            for candidate in candidates:
-                if not candidate or candidate.casefold() in seen:
-                    continue
-                seen.add(candidate.casefold())
+        for candidate in candidates:
+            if not candidate or candidate.casefold() in seen:
+                continue
+            seen.add(candidate.casefold())
+            try:
                 raw = get_json(
                     query_url(
                         self.GEOCODE_URL,
@@ -77,14 +152,198 @@ class OpenMeteoNwsProvider:
                             "language": "en",
                             "format": "json",
                         },
-                    )
+                    ),
+                    timeout=self._NOMINATIM_TIMEOUT,
                 )
                 locations = parse_locations(raw)
                 if locations:
-                    return LocationResult(locations=locations)
-        except HttpError as error:
-            return LocationResult(error=str(error))
+                    return LocationResult(
+                        locations=locations,
+                        attribution="Open-Meteo geocoding",
+                    )
+            except HttpError as error:
+                last_error = error
+                break
+        if last_error is not None:
+            return LocationResult(error=str(last_error))
         return LocationResult()
+
+    def _search_nominatim(self, query: str) -> list[WeatherLocation]:
+        self._load_nominatim_cache()
+        key = " ".join(query.split()).casefold()
+        now = time.time()
+        cached = self._nominatim_cache.get(key)
+        if cached is not None:
+            checked_at, locations = cached
+            ttl = self._NOMINATIM_CACHE_TTL if locations else self._NOMINATIM_EMPTY_TTL
+            if now - checked_at <= ttl:
+                self._nominatim_cache.pop(key)
+                self._nominatim_cache[key] = cached
+                return [dataclasses.replace(location) for location in locations]
+            self._nominatim_cache.pop(key)
+
+        elapsed = now - self._nominatim_last_request
+        if self._nominatim_last_request and elapsed < self._NOMINATIM_INTERVAL_SECONDS:
+            time.sleep(self._NOMINATIM_INTERVAL_SECONDS - max(0.0, elapsed))
+        self._nominatim_last_request = time.time()
+        url = query_url(
+            self.NOMINATIM_URL,
+            {
+                "q": query,
+                "format": "jsonv2",
+                "limit": 8,
+                "addressdetails": 1,
+                "accept-language": "en",
+            },
+        )
+        try:
+            raw = get_json(url, timeout=self._NOMINATIM_TIMEOUT)
+        except HttpError:
+            self._save_nominatim_cache()
+            raise
+        locations = parse_nominatim_locations(raw, query)
+        self._nominatim_cache[key] = (time.time(), locations)
+        while len(self._nominatim_cache) > self._NOMINATIM_CACHE_LIMIT:
+            self._nominatim_cache.pop(next(iter(self._nominatim_cache)))
+        self._save_nominatim_cache()
+        return [dataclasses.replace(location) for location in locations]
+
+    def _load_nominatim_cache(self) -> None:
+        if self._nominatim_cache_loaded:
+            return
+        path = self.nominatim_cache_path
+        if path is None:
+            self._nominatim_cache_loaded = True
+            return
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            self._nominatim_cache_loaded = True
+            return
+        except (OSError, json.JSONDecodeError) as error:
+            raise ValueError("The saved location-search cache could not be read.") from error
+        if (
+            not isinstance(raw, dict)
+            or raw.get("version") != 1
+            or not isinstance(raw.get("entries"), dict)
+        ):
+            raise ValueError("The saved location-search cache has an invalid format.")
+        last_request = raw.get("last_request_at", 0)
+        if isinstance(last_request, bool) or not isinstance(last_request, (int, float)):
+            raise TypeError("The saved location-search rate limit has an invalid format.")
+        self._nominatim_last_request = float(last_request)
+        now = time.time()
+        for key, entry in raw["entries"].items():
+            if (
+                not isinstance(key, str)
+                or not isinstance(entry, dict)
+                or isinstance(entry.get("checked_at"), bool)
+                or not isinstance(entry.get("checked_at"), (int, float))
+                or not isinstance(entry.get("locations"), list)
+            ):
+                raise TypeError("The saved location-search cache has an invalid entry.")
+            checked_at = float(entry["checked_at"])
+            ttl = (
+                self._NOMINATIM_CACHE_TTL
+                if entry["locations"]
+                else self._NOMINATIM_EMPTY_TTL
+            )
+            if now - checked_at > ttl:
+                continue
+            locations = [
+                location_from_dict(value)
+                for value in entry["locations"]
+            ]
+            if any(location is None for location in locations):
+                raise ValueError("The saved location-search cache has an invalid place.")
+            self._nominatim_cache[key] = (
+                checked_at,
+                [location for location in locations if location is not None],
+            )
+        self._nominatim_cache_loaded = True
+
+    def _save_nominatim_cache(self) -> None:
+        path = self.nominatim_cache_path
+        if path is None:
+            return
+        try:
+            write_json_atomic(
+                path,
+                {
+                    "version": 1,
+                    "last_request_at": self._nominatim_last_request,
+                    "entries": {
+                        key: {
+                            "checked_at": checked_at,
+                            "locations": [dataclasses.asdict(item) for item in locations],
+                        }
+                        for key, (checked_at, locations) in self._nominatim_cache.items()
+                    },
+                },
+            )
+        except OSError as error:
+            raise HttpError("The location-search cache could not be saved.") from error
+
+    def _search_us_zip(self, postal_code: str) -> WeatherLocation | None:
+        raw = get_json(
+            f"{self.ZIP_LOOKUP_URL}{postal_code}",
+            timeout=self._NOMINATIM_TIMEOUT,
+        )
+        places = raw.get("places") if isinstance(raw, dict) else None
+        if not isinstance(places, list) or not places or not isinstance(places[0], dict):
+            return None
+        place = places[0]
+        latitude = _number_or_text(place.get("latitude"))
+        longitude = _number_or_text(place.get("longitude"))
+        if (
+            latitude is None
+            or longitude is None
+            or not (-90 <= latitude <= 90 and -180 <= longitude <= 180)
+        ):
+            return None
+        city = safe_text(place.get("place name"))
+        state = safe_text(place.get("state abbreviation") or place.get("state"))
+        return WeatherLocation(
+            identifier=f"zip-{postal_code}",
+            name=", ".join(part for part in (city, state, "US") if part),
+            latitude=latitude,
+            longitude=longitude,
+            country_code="US",
+        )
+
+    def _search_zone(self, code: str) -> LocationResult:
+        kind = "county" if code[2] == "C" else "forecast"
+        try:
+            raw = get_json(f"{self.NWS_ZONE_URL}/{kind}/{code}")
+        except HttpError as error:
+            if error.status == 404:
+                return LocationResult(
+                    error=f"{code} is not a National Weather Service zone or county."
+                )
+            return LocationResult(error=f"Could not look up {code}: {error}")
+        properties = raw.get("properties") if isinstance(raw, dict) else None
+        name = safe_text(properties.get("name")) if isinstance(properties, dict) else ""
+        centre = _zone_geometry_center(raw.get("geometry") if isinstance(raw, dict) else None)
+        if not name or centre is None:
+            return LocationResult(
+                error=f"The Weather Service did not provide usable details for {code}."
+            )
+        state = safe_text(properties.get("state")) if isinstance(properties, dict) else ""
+        label = ", ".join(part for part in (name, state or code[:2]) if part)
+        label += f" ({'county' if code[2] == 'C' else 'forecast zone'} {code})"
+        return LocationResult(
+            locations=[
+                WeatherLocation(
+                    identifier=f"nws-zone-{code}",
+                    name=label,
+                    latitude=round(centre[0], 4),
+                    longitude=round(centre[1], 4),
+                    country_code="US",
+                    zone_id=code,
+                )
+            ],
+            attribution="National Weather Service",
+        )
 
     def refresh(self, location: WeatherLocation) -> WeatherReport:
         forecast_raw = get_json(
@@ -169,6 +428,22 @@ class OpenMeteoNwsProvider:
                 ),
             )
         try:
+            if location.zone_id:
+                raw = get_json(
+                    query_url(
+                        self.NWS_ALERT_URL,
+                        {"zone": location.zone_id.strip().upper()},
+                    )
+                )
+                alerts = parse_alerts(raw)
+                return (
+                    alerts,
+                    AlertEvidence(
+                        source="National Weather Service",
+                        status=AlertStatus.CURRENT,
+                        checked_at=utc_now(),
+                    ),
+                )
             raw = get_json(
                 query_url(
                     self.NWS_ALERT_URL,
@@ -231,6 +506,86 @@ def parse_locations(raw: Any) -> list[WeatherLocation]:
                 timezone=safe_text(value.get("timezone")),
             )
         )
+    return found
+
+
+def parse_nominatim_locations(raw: object, query: str) -> list[WeatherLocation]:
+    if not isinstance(raw, list):
+        return []
+    postal_query = re.fullmatch(r"\d{4,6}", query.strip())
+    wanted_postcode = re.sub(r"\s+", "", query) if postal_query else ""
+    found: list[WeatherLocation] = []
+    for index, value in enumerate(raw[:8]):
+        if not isinstance(value, dict):
+            continue
+        address = value.get("address")
+        address = address if isinstance(address, dict) else {}
+        latitude = _number_or_text(value.get("lat"))
+        longitude = _number_or_text(value.get("lon"))
+        if (
+            latitude is None
+            or longitude is None
+            or not (-90 <= latitude <= 90 and -180 <= longitude <= 180)
+        ):
+            continue
+        postcode = safe_text(address.get("postcode"))
+        normalized_postcode = re.sub(r"\s+", "", postcode)
+        address_type = safe_text(value.get("addresstype") or value.get("type")).casefold()
+        if postal_query and normalized_postcode != wanted_postcode and address_type != "postcode":
+            continue
+        address_place = next(
+            (
+                safe_text(address.get(field))
+                for field in ("city", "town", "village", "municipality", "suburb", "county")
+                if safe_text(address.get(field))
+            ),
+            "",
+        )
+        street = " ".join(
+            part
+            for part in (
+                safe_text(address.get("house_number")),
+                safe_text(address.get("road")),
+            )
+            if part
+        )
+        place_name = safe_text(value.get("name")) or street or address_place
+        if not place_name:
+            place_name = safe_text(value.get("display_name")).partition(",")[0].strip()
+        state = safe_text(
+            address.get("state")
+            or address.get("state_district")
+            or address.get("province")
+            or address.get("region")
+        )
+        country = safe_text(address.get("country"))
+        country_code = safe_text(address.get("country_code")).upper()
+        parts: list[str] = []
+        for part in (place_name, state, country or country_code):
+            if part and part.casefold() not in {item.casefold() for item in parts}:
+                parts.append(part)
+        if postal_query:
+            label = f"{query.strip()} - {', '.join(parts)}" if parts else query.strip()
+        else:
+            label = ", ".join(parts)
+        if not label:
+            continue
+        candidate = WeatherLocation(
+            identifier=f"nominatim-{index + 1}-{latitude:.4f}-{longitude:.4f}",
+            name=label,
+            latitude=latitude,
+            longitude=longitude,
+            country_code=country_code,
+        )
+        if any(
+            abs(item.latitude - latitude) < 1e-5
+            and abs(item.longitude - longitude) < 1e-5
+            for item in found
+        ):
+            continue
+        found.append(candidate)
+    if postal_query and len(query.strip()) == 5:
+        found.sort(key=lambda item: item.country_code != "US")
     return found
 
 
@@ -403,6 +758,61 @@ def _coordinates(query: str) -> tuple[float, float] | None:
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         raise ValueError("Coordinates must be latitude, longitude within the world.")
     return latitude, longitude
+
+
+def _zone_code(query: str) -> str:
+    match = re.fullmatch(r"\s*([A-Za-z]{2}[CZ]\d{3})\s*", query, flags=re.IGNORECASE)
+    return match.group(1).upper() if match else ""
+
+
+def _number_or_text(value: Any) -> float | None:
+    if isinstance(value, str):
+        try:
+            value = float(value.strip())
+        except ValueError:
+            return None
+    return as_float(value)
+
+
+def _zone_geometry_center(geometry: object) -> tuple[float, float] | None:
+    if not isinstance(geometry, dict):
+        return None
+    kind = geometry.get("type")
+    coordinates = geometry.get("coordinates")
+    if kind == "Polygon":
+        polygons = [coordinates]
+    elif kind == "MultiPolygon":
+        polygons = coordinates
+    else:
+        return None
+    if not isinstance(polygons, list):
+        return None
+    points: list[tuple[float, float]] = []
+    for polygon in polygons:
+        if not isinstance(polygon, list):
+            continue
+        for ring in polygon:
+            if not isinstance(ring, list):
+                continue
+            for point in ring:
+                if not isinstance(point, list) or len(point) < 2:
+                    continue
+                longitude = as_float(point[0])
+                latitude = as_float(point[1])
+                if (
+                    latitude is not None
+                    and longitude is not None
+                    and -90 <= latitude <= 90
+                    and -180 <= longitude <= 180
+                ):
+                    points.append((latitude, longitude))
+    if not points:
+        return None
+    south = min(point[0] for point in points)
+    north = max(point[0] for point in points)
+    west = min(point[1] for point in points)
+    east = max(point[1] for point in points)
+    return (south + north) / 2, (west + east) / 2
 
 
 def utc_now() -> str:

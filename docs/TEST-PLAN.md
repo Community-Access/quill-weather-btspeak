@@ -25,7 +25,9 @@ Covered:
 - current report parse;
 - hourly/day parse;
 - malformed NWS alert shape;
-- provider fallback to simpler location search;
+- cached Nominatim search, Open-Meteo fallback, and five-digit U.S. ZIP lookup;
+- direct NWS forecast-zone/county lookup and zone-based alert requests;
+- bundled country/city choices and zone-aware saved-location duplicate handling;
 - current versus unavailable alerts;
 - stale cache;
 - settings/load behavior;
@@ -40,10 +42,13 @@ Covered:
 - around-me movement geometry and speech text;
 - pollen/marine parsing;
 - ECCC GeoJSON containment and severity;
-- regional NWS/ECCC/MET Norway/MeteoAlarm browsing, feed caching, and stale labels;
+- regional NWS/ECCC/MET Norway/MeteoAlarm browsing, feed caching, stale labels, and
+  preservation of prior checked time after failures;
 - coordinate input bounds, saved-location reordering, and default-ID preservation;
-- compact forecast, history, alert, and extra-weather reports;
-- independent alert-browser severity, hazard, and text filters;
+- compact and sentence report output, including incomplete nearby-weather coverage and
+  missing station wind;
+- independent alert-browser severity, hazard-category, event, and text filters, saved
+  defaults, and hazard summaries;
 - CAP detail parsing, provider attribution, and unsafe-XML rejection;
 - SPC outlook geometry and NWS product cleanup;
 - muted alert-event filtering.

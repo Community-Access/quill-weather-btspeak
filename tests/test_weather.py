@@ -7,18 +7,21 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+
 from bt_weather import __version__, date_query
-from bt_weather.alert_browser import AlertBrowser, filtered_alerts
+from bt_weather.alert_browser import AlertBrowser, filtered_alerts, hazard_digest
 from bt_weather.alert_sound import ensure_sound
 from bt_weather.alert_sources import parse_canadian_alerts
 from bt_weather.extras import (
     AroundSample,
+    NwsReading,
     PollenLevels,
     around_text,
     clean_product_text,
     marine_text,
     outlook_at,
     parse_pollen,
+    station_text,
 )
 from bt_weather.fixtures import FixtureHistoryProvider, FixtureWeatherProvider
 from bt_weather.history import parse_past_day
@@ -30,16 +33,19 @@ from bt_weather.models import (
     WeatherAlert,
     WeatherLocation,
 )
+from bt_weather.place_catalog import country_choices, locations_for_country
 from bt_weather.providers import (
     OpenMeteoNwsProvider,
     parse_air_quality,
     parse_alerts,
     parse_forecast,
+    parse_nominatim_locations,
 )
 from bt_weather.release_notes import RELEASE_NOTES, release_note_lines
 from bt_weather.render import (
     alert_summary_lines,
     current_report_lines,
+    daily_lines,
     hourly_lines,
     source_lines,
 )
@@ -121,6 +127,60 @@ def test_new_locations_keep_the_first_default_until_the_user_changes_it() -> Non
         assert service.primary_id == second.identifier
 
 
+def test_locations_deduplicate_coordinates_and_zone_codes_separately(tmp_path) -> None:
+    service = WeatherService(WeatherStore(tmp_path), FixtureWeatherProvider())
+    point = service.add_location(LOCATION)
+    same_point = service.add_location(
+        WeatherLocation(
+            identifier="point-copy",
+            name="Another Tucson label",
+            latitude=LOCATION.latitude + 0.000001,
+            longitude=LOCATION.longitude,
+            country_code="US",
+        )
+    )
+    zone = service.add_location(
+        WeatherLocation(
+            identifier="zone",
+            name="Pima County",
+            latitude=LOCATION.latitude,
+            longitude=LOCATION.longitude,
+            country_code="US",
+            zone_id="MDC019",
+        )
+    )
+    same_zone = service.add_location(
+        WeatherLocation(
+            identifier="zone-copy",
+            name="Pima County again",
+            latitude=31.0,
+            longitude=-112.0,
+            country_code="US",
+            zone_id="mdc019",
+        )
+    )
+
+    assert same_point.identifier == point.identifier
+    assert same_zone.identifier == zone.identifier
+    assert zone.identifier != point.identifier
+    restored = WeatherService(WeatherStore(tmp_path), FixtureWeatherProvider())
+    assert restored.locations[1].zone_id == "MDC019"
+
+
+def test_bundled_country_city_catalog_is_sorted_and_offline() -> None:
+    countries = country_choices()
+    places = locations_for_country("us")
+    portlands = [place.name for place in places if place.name.startswith("Portland")]
+
+    assert countries["US"] == "United States"
+    assert len(countries) >= 40
+    assert len(places) >= 50
+    assert portlands == [
+        "Portland, Maine, United States",
+        "Portland, Oregon, United States",
+    ]
+
+
 def test_seen_release_version_is_persisted_separately() -> None:
     with tempfile.TemporaryDirectory() as temporary:
         store = WeatherStore(Path(temporary))
@@ -143,6 +203,8 @@ def test_current_version_is_in_the_release_history() -> None:
     assert "dots 3-5-6" not in initial_notes
     assert "dots 3-5-6" in previous_notes
     assert "browse active alerts" in current_notes
+    assert "hazard category, event, and text" in current_notes
+    assert "search worldwide" in current_notes
     assert "choose compact reports" in current_notes
     assert "without changing which location is the default" in current_notes
 
@@ -205,7 +267,9 @@ def test_nws_alert_parser_rejects_malformed_shape() -> None:
 def test_location_search_retries_a_simpler_city_name(monkeypatch) -> None:
     queries: list[str] = []
 
-    def fake_get_json(url: str):
+    def fake_get_json(url: str, **_kwargs):
+        if "nominatim.openstreetmap.org" in url:
+            return []
         from urllib.parse import parse_qs, urlparse
 
         query = parse_qs(urlparse(url).query)["name"][0]
@@ -230,6 +294,191 @@ def test_location_search_retries_a_simpler_city_name(monkeypatch) -> None:
 
     assert queries == ["Tucson Arizona", "Tucson"]
     assert result.locations[0].name == "Tucson, Arizona, US"
+
+
+def test_zip_search_falls_back_when_geocoding_fails(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def fake_get_json(url: str, **_kwargs):
+        calls.append(url)
+        if "nominatim.openstreetmap.org" in url:
+            raise HttpError("The provider timed out.")
+        assert url == "https://api.zippopotam.us/us/85701"
+        return {
+            "places": [
+                {
+                    "place name": "Tucson",
+                    "state abbreviation": "AZ",
+                    "latitude": "32.22",
+                    "longitude": "-110.97",
+                }
+            ]
+        }
+
+    monkeypatch.setattr("bt_weather.providers.get_json", fake_get_json)
+    result = OpenMeteoNwsProvider().search_locations("85701")
+
+    assert len(calls) == 2
+    assert result.locations[0].name == "Tucson, AZ, US"
+    assert result.locations[0].country_code == "US"
+    assert result.attribution == "Zippopotam.us"
+
+
+def test_zip_no_match_still_tries_open_meteo(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def fake_get_json(url: str, **_kwargs):
+        calls.append(url)
+        if "nominatim.openstreetmap.org" in url:
+            return []
+        if "api.zippopotam.us" in url:
+            raise HttpError("The provider returned HTTP 404.", status=404)
+        return {
+            "results": [
+                {
+                    "name": "Example",
+                    "country_code": "US",
+                    "latitude": 33.0,
+                    "longitude": -112.0,
+                }
+            ]
+        }
+
+    monkeypatch.setattr("bt_weather.providers.get_json", fake_get_json)
+    result = OpenMeteoNwsProvider().search_locations("99999")
+
+    assert len(calls) == 3
+    assert result.locations[0].name == "Example, US"
+
+
+def test_international_numeric_postal_search_falls_back_to_open_meteo(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def fake_get_json(url: str, **_kwargs):
+        calls.append(url)
+        if "nominatim.openstreetmap.org" in url:
+            return []
+        from urllib.parse import parse_qs, urlparse
+
+        assert parse_qs(urlparse(url).query)["name"] == ["1234"]
+        return {
+            "results": [
+                {
+                    "name": "Sampleville",
+                    "country_code": "DE",
+                    "latitude": 51.0,
+                    "longitude": 9.0,
+                }
+            ]
+        }
+
+    monkeypatch.setattr("bt_weather.providers.get_json", fake_get_json)
+    result = OpenMeteoNwsProvider().search_locations("1234")
+
+    assert len(calls) == 2
+    assert result.locations[0].name == "Sampleville, DE"
+    assert result.attribution == "Open-Meteo geocoding"
+
+
+def test_nominatim_results_are_attributed_and_persistently_cached(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    calls: list[str] = []
+
+    def fake_get_json(url: str, **_kwargs):
+        calls.append(url)
+        return [
+            {
+                "lat": "48.8566",
+                "lon": "2.3522",
+                "name": "Paris",
+                "addresstype": "city",
+                "address": {
+                    "city": "Paris",
+                    "state": "Ile-de-France",
+                    "country": "France",
+                    "country_code": "fr",
+                },
+            }
+        ]
+
+    monkeypatch.setattr("bt_weather.providers.get_json", fake_get_json)
+    cache_path = tmp_path / "weather-geocoding-cache.json"
+    first = OpenMeteoNwsProvider(cache_path).search_locations("Paris")
+    second = OpenMeteoNwsProvider(cache_path).search_locations("paris")
+
+    assert len(calls) == 1
+    assert first.locations[0].name == "Paris, Ile-de-France, France"
+    assert first.attribution == "© OpenStreetMap contributors"
+    assert second.locations[0] == first.locations[0]
+    assert cache_path.exists()
+
+
+def test_nominatim_postal_search_discards_non_postcode_number_matches() -> None:
+    results = parse_nominatim_locations(
+        [
+            {
+                "lat": "32.2",
+                "lon": "-110.9",
+                "name": "85701 Road",
+                "type": "road",
+                "address": {
+                    "road": "85701 Road",
+                    "city": "Tucson",
+                    "country": "United States",
+                    "country_code": "us",
+                },
+            },
+            {
+                "lat": "32.22",
+                "lon": "-110.97",
+                "name": "85701",
+                "addresstype": "postcode",
+                "address": {
+                    "postcode": "85701",
+                    "city": "Tucson",
+                    "state": "Arizona",
+                    "country": "United States",
+                    "country_code": "us",
+                },
+            },
+        ],
+        "85701",
+    )
+
+    assert len(results) == 1
+    assert results[0].name == "85701 - 85701, Arizona, United States"
+
+
+def test_nws_zone_code_search_resolves_name_and_center(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def fake_get_json(url: str):
+        calls.append(url)
+        return {
+            "properties": {"name": "Pima County", "state": "AZ"},
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[
+                    [-112.0, 31.0],
+                    [-110.0, 31.0],
+                    [-110.0, 33.0],
+                    [-112.0, 33.0],
+                    [-112.0, 31.0],
+                ]],
+            },
+        }
+
+    monkeypatch.setattr("bt_weather.providers.get_json", fake_get_json)
+    result = OpenMeteoNwsProvider().search_locations("mdz013")
+
+    assert calls == ["https://api.weather.gov/zones/forecast/MDZ013"]
+    location = result.locations[0]
+    assert location.name == "Pima County, AZ (forecast zone MDZ013)"
+    assert location.latitude == 32
+    assert location.longitude == -111
+    assert location.zone_id == "MDZ013"
 
 
 def test_alert_sound_is_valid_mono_wav_and_honors_repeat_count() -> None:
@@ -363,6 +612,33 @@ def test_weather_around_renders_wet_directions_without_surplus_claims() -> None:
     assert any("moving toward you" in line for line in lines)
 
 
+def test_weather_around_reports_incomplete_coverage_in_both_styles() -> None:
+    samples = [AroundSample(None, 0), AroundSample(45, 40)]
+
+    sentences = around_text(samples, metric=False, expected_points=17)
+    compact = around_text(
+        samples,
+        metric=False,
+        compact=True,
+        expected_points=17,
+    )
+
+    assert any("could not be fully checked" in line for line in sentences)
+    assert not any("No rain or snow within" in line for line in sentences)
+    assert any("incomplete coverage" in line for line in compact)
+
+
+def test_station_report_states_when_wind_is_missing() -> None:
+    reading = NwsReading(
+        station="Tucson International Airport",
+        temperature_c=25,
+        description="Clear",
+    )
+
+    assert "wind not reported" in station_text(reading)
+    assert "Wind: not reported" in station_text(reading, compact=True)
+
+
 def test_pollen_and_marine_parsers_are_tolerant() -> None:
     assert parse_pollen({"current": {"grass_pollen": 28}}) == PollenLevels(
         {"grass": 28}
@@ -444,6 +720,41 @@ def test_coordinate_search_accepts_valid_latitude_and_longitude() -> None:
     assert "within the world" in invalid.error
 
 
+def test_alert_browser_zone_query_and_generic_stale_result_keep_check_time(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    browser = AlertBrowser(tmp_path)
+    zone = WeatherLocation(
+        identifier="zone",
+        name="Pima County",
+        latitude=32,
+        longitude=-111,
+        country_code="US",
+        zone_id="MDZ013",
+    )
+    calls: list[str] = []
+
+    def get_json(url: str):
+        calls.append(url)
+        return {"features": []}
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_json", get_json)
+    first = browser.for_location(zone)
+    assert "zone=MDZ013" in calls[0]
+
+    def fail(_url: str):
+        raise HttpError("The provider timed out.")
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_json", fail)
+    stale = browser.for_location(zone)
+
+    assert stale.status == "stale"
+    assert stale.stale
+    assert stale.checked_at == first.checked_at
+    assert "showing results checked at" in stale.note
+
+
 def test_saved_location_reordering_preserves_primary_and_persists() -> None:
     second = WeatherLocation("second", "Phoenix", 33.4, -112.0)
     third = WeatherLocation("third", "Denver", 39.7, -104.9)
@@ -479,6 +790,7 @@ def test_compact_current_and_hourly_reports_use_short_labeled_lines() -> None:
 
     current = current_report_lines(report, settings)
     hourly = hourly_lines(report, settings)
+    daily = daily_lines(report, settings)
 
     assert "Temperature: 76 degrees Fahrenheit" in current
     assert "Humidity: 32 percent" in current
@@ -486,6 +798,8 @@ def test_compact_current_and_hourly_reports_use_short_labeled_lines() -> None:
     assert "Temperature: 78 degrees Fahrenheit" in hourly
     assert "Precipitation chance: 15 percent" in hourly
     assert not any(line.endswith("partly cloudy.") for line in hourly)
+    assert any(line.startswith("High: ") for line in daily)
+    assert any(line.startswith("Low: ") for line in daily)
 
 
 def test_compact_history_uses_one_labeled_value_per_line() -> None:
@@ -690,6 +1004,72 @@ def test_alert_browser_filters_do_not_change_watch_filters() -> None:
     assert [alert.identifier for alert in selected] == ["a"]
     assert settings.severity_floor == "all"
     assert settings.muted_alert_events == ["wind"]
+
+
+def test_alert_browser_supports_category_event_text_and_hazard_digest() -> None:
+    alerts = [
+        WeatherAlert(
+            "flood-1",
+            "Flood Warning",
+            severity="Severe",
+            headline="Flooding expected.",
+            description="Pima County creek levels are rising.",
+            instruction="Move to higher ground.",
+            area="Pima County",
+            expires="2099-01-01T00:00:00Z",
+            source="National Weather Service",
+        ),
+        WeatherAlert(
+            "flood-2",
+            "Flood Warning",
+            severity="Severe",
+            headline="Flooding expected.",
+            area="Maricopa County",
+            expires="2098-01-01T00:00:00Z",
+        ),
+        WeatherAlert("wind-1", "Wind Advisory", severity="Minor"),
+    ]
+
+    selected = filtered_alerts(
+        alerts,
+        category="Flash flood and flood",
+        event="Flood Warning",
+        severity="Severe",
+        text="Pima higher ground weather service",
+    )
+    digest = hazard_digest(alerts[:2])
+
+    assert [alert.identifier for alert in selected] == ["flood-1"]
+    assert [
+        alert.identifier
+        for alert in filtered_alerts([WeatherAlert("unknown", "Special Weather Statement")], severity="unknown")
+    ] == ["unknown"]
+    assert "Flood Warning: 2 alerts" in digest
+    assert "Affected areas: 2 (Maricopa County; Pima County)" in digest
+    assert any(line.startswith("Earliest known expiry:") for line in digest)
+
+
+def test_alert_browser_filter_defaults_are_persisted_separately(tmp_path) -> None:
+    store = WeatherStore(tmp_path)
+    store.save_settings(
+        WeatherSettings(
+            severity_floor="all",
+            muted_alert_events=["wind"],
+            alert_browser_severity="severe",
+            alert_browser_category="Flooding",
+            alert_browser_event="Flood Warning",
+            alert_browser_text="Pima County",
+        )
+    )
+
+    restored = store.load_settings()
+
+    assert restored.severity_floor == "all"
+    assert restored.muted_alert_events == ["wind"]
+    assert restored.alert_browser_severity == "severe"
+    assert restored.alert_browser_category == "Flooding"
+    assert restored.alert_browser_event == "Flood Warning"
+    assert restored.alert_browser_text == "Pima County"
 
 
 def test_muted_alert_terms_filter_display_and_notifications() -> None:

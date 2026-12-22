@@ -6,20 +6,27 @@
 
 - Browse alerts by U.S. region or state, Canada, Norway, MeteoAlarm country, or searched
   location.
-- Filter browser results independently by severity, hazard, and text; open provider details
-  and inspect source, coverage, status, and checked time.
-- Show stale cached Norway and MeteoAlarm feeds distinctly. MeteoAlarm results identify
+- Filter browser results independently by severity, hazard category, specific event, and
+  text; optionally save browser-only defaults, open provider details, and inspect source,
+  coverage, status, and checked time. Hazard Summary groups alert and area counts and expiry.
+- Show stale cached regional and point results distinctly while retaining their original
+  checked times. MeteoAlarm results identify
   country-wide coverage and retain the provider delay disclaimer and issuer attribution.
-- Search directly by latitude and longitude. If the search result has no country, choose
-  the alert provider and coverage explicitly.
+- Search worldwide by place, address, or postal code with OpenStreetMap/Nominatim,
+  Open-Meteo fallback, and U.S. ZIP fallback; search directly by latitude/longitude or NWS
+  forecast-zone/county code. Browse bundled cities by country without contacting a geocoder.
+  If a search result has no country, choose the alert provider and coverage explicitly.
+- Notify the user when a search would duplicate an existing saved location, and add a sole
+  search result without an unnecessary choice dialog.
 - Move saved locations up or down without changing the default location.
 - Use compact labeled output for current, hourly, daily, historical, alert, and extra-weather
   results.
 
 ### Distribution status
 
-Version 1.0 is the current local source version. Physical-device testing, GitHub
-synchronization, and Code Store checks/submission remain separate release steps.
+Version 1.0 is the current BT source version. PR #1 is the review path; physical-device
+testing and Code Store checks/submission remain separate release gates. This note does not
+claim device deployment.
 
 ## 0.2 — Location navigation and help
 

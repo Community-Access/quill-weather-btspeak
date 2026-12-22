@@ -36,15 +36,7 @@ class WeatherService:
         *,
         make_primary: bool = False,
     ) -> WeatherLocation:
-        existing = next(
-            (
-                saved
-                for saved in self.locations
-                if abs(saved.latitude - location.latitude) < 1e-5
-                and abs(saved.longitude - location.longitude) < 1e-5
-            ),
-            None,
-        )
+        existing = self.matching_location(location)
         if existing is not None:
             if make_primary:
                 self.primary_id = existing.identifier
@@ -59,12 +51,35 @@ class WeatherService:
             longitude=location.longitude,
             country_code=location.country_code,
             timezone=location.timezone,
+            zone_id=location.zone_id,
         )
         self.locations.append(saved)
         if make_primary or not self.primary_id:
             self.primary_id = saved.identifier
         self._save_locations()
         return saved
+
+    def matching_location(self, location: WeatherLocation) -> WeatherLocation | None:
+        zone_id = location.zone_id.strip().upper()
+        if zone_id:
+            return next(
+                (
+                    saved
+                    for saved in self.locations
+                    if saved.zone_id.strip().upper() == zone_id
+                ),
+                None,
+            )
+        return next(
+            (
+                saved
+                for saved in self.locations
+                if not saved.zone_id
+                and abs(saved.latitude - location.latitude) < 1e-5
+                and abs(saved.longitude - location.longitude) < 1e-5
+            ),
+            None,
+        )
 
     def remove_location(self, identifier: str) -> bool:
         before = len(self.locations)
@@ -227,6 +242,7 @@ class WeatherService:
 
 def _same_location(left: WeatherLocation, right: WeatherLocation) -> bool:
     return (
-        abs(left.latitude - right.latitude) < 1e-5
+        left.zone_id.strip().upper() == right.zone_id.strip().upper()
+        and abs(left.latitude - right.latitude) < 1e-5
         and abs(left.longitude - right.longitude) < 1e-5
     )

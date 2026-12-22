@@ -12,7 +12,13 @@ from typing import Protocol
 from BTSpeak import dialogs, host, script
 from BTSpeak.dialogs import DynamicMenuDialog, DynamicMenuItem, InputField
 
-from bt_weather import __version__, alert_browser, alert_sound, date_query
+from bt_weather import (
+    __version__,
+    alert_browser,
+    alert_sound,
+    date_query,
+    place_catalog,
+)
 from bt_weather.alert_browser import AlertBrowser, AlertBrowserResult
 from bt_weather.date_query import DateQueryError
 from bt_weather.history_render import past_day_lines, range_lines, same_date_lines
@@ -306,7 +312,17 @@ class WeatherUI:
             else:
                 location.country_code = provider.key
         with dialogs.activity(f"Checking alerts for {location.label}"):
-            return self.alert_browser.for_location(location)
+            result = self.alert_browser.for_location(location)
+        if matches.attribution:
+            result.note = " ".join(
+                part
+                for part in (
+                    result.note,
+                    f"Location search source: {matches.attribution}.",
+                )
+                if part
+            )
+        return result
 
     def _show_alert_browser_result(self, result: AlertBrowserResult) -> None:
         lines = [
@@ -323,6 +339,16 @@ class WeatherUI:
         self._view_lines(lines)
         if not result.alerts:
             return
+        settings = self.service.settings
+        category_choices = alert_browser.hazard_choices(
+            result.alerts,
+            settings.alert_browser_category,
+        )
+        category_default = (
+            settings.alert_browser_category
+            if settings.alert_browser_category in category_choices
+            else ""
+        )
         filters = dialogs.request_form(
             [
                 InputField(
@@ -337,17 +363,35 @@ class WeatherUI:
                         "minor": "Minor",
                         "unknown": "Unknown",
                     },
-                    default_text="",
+                    default_text=settings.alert_browser_severity,
                 ),
                 InputField(
-                    key="hazard",
-                    prompt="Hazard name contains",
-                    default_text="",
+                    key="category",
+                    prompt="Hazard category",
+                    field_type="choice",
+                    choices=category_choices,
+                    default_text=category_default,
+                ),
+                InputField(
+                    key="event",
+                    prompt="Specific event",
+                    field_type="choice",
+                    choices=alert_browser.event_choices(
+                        result.alerts,
+                        settings.alert_browser_event,
+                    ),
+                    default_text=settings.alert_browser_event,
                 ),
                 InputField(
                     key="text",
                     prompt="Search hazard, area, issuer, or alert text",
-                    default_text="",
+                    default_text=settings.alert_browser_text,
+                ),
+                InputField(
+                    key="save_defaults",
+                    prompt="Save these browser-filter defaults",
+                    field_type="bool",
+                    default_bool=False,
                 ),
                 InputField(key="show", prompt="Show matching alerts", field_type="submit"),
             ]
@@ -357,22 +401,40 @@ class WeatherUI:
         selected = alert_browser.filtered_alerts(
             result.alerts,
             text=str(filters.get("text", "")),
-            hazard=str(filters.get("hazard", "")),
+            category=str(filters.get("category", "")),
+            event=str(filters.get("event", "")),
             severity=str(filters.get("severity", "")),
         )
+        if filters.get("save_defaults"):
+            settings.alert_browser_severity = str(filters.get("severity", ""))
+            settings.alert_browser_category = str(filters.get("category", ""))
+            settings.alert_browser_event = str(filters.get("event", ""))
+            settings.alert_browser_text = str(filters.get("text", ""))
+            self.service.save_settings()
         if not selected:
             self._view_lines(["No alerts match those filters.", f"Alert source: {result.source}"])
             return
-        dialogs.dynamic_menu(
-            [
+        items = [
+            DynamicMenuItem(
+                "Hazard Summary",
+                action=partial(self._show_hazard_summary, selected),
+            ),
+            *[
                 DynamicMenuItem(
                     alert_menu_label(alert),
                     action=partial(self._open_browsed_alert, result, alert),
                 )
                 for alert in selected
             ],
-            title=f"Alerts for {result.area}",
-        )
+        ]
+        dialogs.dynamic_menu(items, title=f"Alerts for {result.area}")
+
+    def _show_hazard_summary(
+        self,
+        alerts: list[WeatherAlert],
+        menu: DynamicMenuDialog | None = None,
+    ) -> None:
+        self._view_lines(alert_browser.hazard_digest(alerts))
 
     def _open_browsed_alert(
         self,
@@ -408,6 +470,7 @@ class WeatherUI:
         items = [
             DynamicMenuItem("Current Location", shortcut="c", action=self.add_current_location),
             DynamicMenuItem("Add Location", shortcut="a", action=self.add_location),
+            DynamicMenuItem("Browse Countries", shortcut="b", action=self.browse_countries),
         ]
         for location in self.service.locations:
             marker = " (default)" if location.identifier == self.service.primary_id else ""
@@ -425,7 +488,7 @@ class WeatherUI:
         direction: int,
         menu: DynamicMenuDialog,
     ) -> str:
-        selected = menu.selection - 2
+        selected = menu.selection - 3
         if not 0 <= selected < len(self.service.locations):
             return "Select a saved location before reordering."
         location = self.service.locations[selected]
@@ -441,11 +504,37 @@ class WeatherUI:
             if item.identifier == location.identifier
         )
         menu.menu[:] = self._location_menu_items()
-        menu.selection = selected_index + 2
+        menu.selection = selected_index + 3
         return f"Moved {location.label} {'down' if direction > 0 else 'up'}."
 
+    def browse_countries(self) -> str | None:
+        country = dialogs.request_choice(
+            place_catalog.country_choices(),
+            "Choose a country",
+        )
+        if country is None:
+            return "Country browsing canceled."
+        country_name = place_catalog.country_choices()[country.key]
+        locations = place_catalog.locations_for_country(country.key)
+        if not locations:
+            return f"No bundled city list is available for {country_name}."
+        choices = {
+            str(index): location.label
+            for index, location in enumerate(locations, start=1)
+        }
+        if len(locations) == 1:
+            location = locations[0]
+        else:
+            selected = dialogs.request_choice(choices, f"Choose a city in {country_name}")
+            if selected is None:
+                return "Country browsing canceled."
+            location = locations[int(selected.key) - 1]
+        return self._save_location(location, "bundled country/city list")
+
     def add_location(self) -> str | None:
-        query = dialogs.request_input("Search for a city or location")
+        query = dialogs.request_input(
+            "Search city, address, postal code, coordinates, or NWS zone code"
+        )
         if query is None:
             return "Add location canceled."
         result = self.service.search_locations(query)
@@ -453,17 +542,30 @@ class WeatherUI:
             return result.error
         if not result.locations:
             return "No locations matched that search."
-        choices = {
-            str(index): location.label
-            for index, location in enumerate(result.locations, start=1)
-        }
-        selected = dialogs.request_choice(choices, "Choose a location")
-        if selected is None:
-            return "Add location canceled."
-        location = result.locations[int(selected.key) - 1]
-        saved = self.service.add_location(location)
-        self.logger.info("saved location %s", saved.identifier)
-        return self._saved_location_message(saved)
+        if len(result.locations) == 1:
+            location = result.locations[0]
+        else:
+            choices = {
+                str(index): location.label
+                for index, location in enumerate(result.locations, start=1)
+            }
+            selected = dialogs.request_choice(choices, "Choose a location")
+            if selected is None:
+                return "Add location canceled."
+            location = result.locations[int(selected.key) - 1]
+        return self._save_location(location, result.attribution)
+
+    def _save_location(self, location: WeatherLocation, attribution: str = "") -> str:
+        existing = self.service.matching_location(location)
+        if existing is not None:
+            message = f"{existing.label} is already saved."
+        else:
+            saved = self.service.add_location(location)
+            self.logger.info("saved location %s", saved.identifier)
+            message = self._saved_location_message(saved)
+        if attribution:
+            message += f" Location source: {attribution}."
+        return message
 
     def add_current_location(self) -> str | None:
         try:
@@ -490,8 +592,7 @@ class WeatherUI:
             country_code=found.country_code,
             timezone=found.timezone,
         )
-        saved = self.service.add_location(location)
-        return self._saved_location_message(saved)
+        return self._save_location(location)
 
     def _saved_location_message(self, saved: WeatherLocation) -> str:
         primary = self.service.primary

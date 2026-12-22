@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -127,6 +127,18 @@ class AlertBrowser:
         self.cache_path = data_dir / "weather-alert-browser-cache.json"
 
     def browse(self, scope: str, value: str = "") -> AlertBrowserResult:
+        key = _regional_cache_key(scope, value)
+        try:
+            result = self._browse(scope, value)
+        except HttpError as error:
+            cached = _cached_result(self.cache_path, key)
+            if cached is None:
+                raise
+            return _stale_result(cached, error)
+        _store_result(self.cache_path, key, result)
+        return result
+
+    def _browse(self, scope: str, value: str = "") -> AlertBrowserResult:
         if scope == "nws":
             return _nws_regional(value)
         if scope == "state":
@@ -140,12 +152,26 @@ class AlertBrowser:
         raise ValueError("Choose a supported alert region.")
 
     def for_location(self, location: WeatherLocation) -> AlertBrowserResult:
+        key = _location_cache_key(location)
+        try:
+            result = self._for_location(location)
+        except HttpError as error:
+            cached = _cached_result(self.cache_path, key)
+            if cached is None:
+                raise
+            return _stale_result(cached, error)
+        _store_result(self.cache_path, key, result)
+        return result
+
+    def _for_location(self, location: WeatherLocation) -> AlertBrowserResult:
         country = location.country_code.upper()
         if country in {"US", "USA"}:
-            url = query_url(
-                NWS_URL,
-                {"point": f"{location.latitude:.4f},{location.longitude:.4f}"},
+            selector = (
+                {"zone": location.zone_id.strip().upper()}
+                if location.zone_id
+                else {"point": f"{location.latitude:.4f},{location.longitude:.4f}"}
             )
+            url = query_url(NWS_URL, selector)
             try:
                 raw = get_json(url)
                 alerts = _active(parse_alerts(raw))
@@ -218,29 +244,241 @@ def country_choices() -> dict[str, str]:
     return {code: name for code, name in METEOALARM_COUNTRIES.items()}
 
 
+_HAZARD_CATEGORIES = (
+    "Tornado",
+    "Severe thunderstorm",
+    "Flash flood and flood",
+    "Winter weather",
+    "Heat and cold",
+    "Wind",
+    "Fire weather",
+    "Hurricane and tropical",
+    "Coastal and marine",
+    "Air quality",
+    "Other",
+)
+_HAZARD_KEYWORDS = (
+    ("Tornado", ("tornado",)),
+    ("Coastal and marine", ("coastal flood", "lakeshore flood")),
+    ("Severe thunderstorm", ("thunderstorm",)),
+    ("Flash flood and flood", ("flood",)),
+    ("Winter weather", ("blizzard", "winter", "snow", "ice", "freezing")),
+    ("Heat and cold", ("heat", "cold", "chill", "freeze", "frost", "arctic")),
+    ("Fire weather", ("red flag", "fire")),
+    (
+        "Hurricane and tropical",
+        ("hurricane", "tropical", "typhoon", "storm surge"),
+    ),
+    ("Wind", ("wind", "dust")),
+    (
+        "Coastal and marine",
+        ("marine", "craft", "gale", "surf", "rip current", "beach", "tsunami", "seas"),
+    ),
+    ("Air quality", ("air quality", "smoke", "ash", "stagnation")),
+    ("Flash flood and flood", ("rain",)),
+)
+
+
+def hazard_category(event: str) -> str:
+    normalized = event.casefold()
+    for category, terms in _HAZARD_KEYWORDS:
+        if any(term in normalized for term in terms):
+            return category
+    return "Other"
+
+
+def hazard_choices(
+    alerts: list[WeatherAlert],
+    saved_category: str = "",
+) -> dict[str, str]:
+    found = {hazard_category(alert.event) for alert in alerts}
+    if saved_category in _HAZARD_CATEGORIES:
+        found.add(saved_category)
+    return {
+        "": "Any hazard",
+        **{
+            category: category
+            for category in _HAZARD_CATEGORIES
+            if category in found
+        },
+    }
+
+
+def event_choices(
+    alerts: list[WeatherAlert],
+    saved_event: str = "",
+) -> dict[str, str]:
+    events = sorted({alert.event.strip() for alert in alerts if alert.event.strip()}, key=str.casefold)
+    if saved_event and saved_event not in events:
+        events.insert(0, saved_event)
+    return {"": "Any event", **{event: event for event in events}}
+
+
 def filtered_alerts(
     alerts: list[WeatherAlert],
     *,
     text: str = "",
     hazard: str = "",
+    category: str = "",
+    event: str = "",
     severity: str = "",
 ) -> list[WeatherAlert]:
     terms = text.casefold().split()
     hazard_term = hazard.strip().casefold()
+    category_term = category.strip().casefold()
+    event_term = event.strip().casefold()
     severity_term = severity.strip().casefold()
+    now = datetime.now(UTC)
     found = []
     for alert in alerts:
-        if severity_term and alert.severity.strip().casefold() != severity_term:
+        if (expires := _parse_time(alert.expires)) is not None and expires <= now:
             continue
-        if hazard_term and hazard_term not in alert.event.casefold():
+        actual_severity = alert.severity.strip().casefold() or "unknown"
+        if severity_term and actual_severity != severity_term:
+            continue
+        if category_term and hazard_category(alert.event).casefold() != category_term:
+            continue
+        if hazard_term and hazard_term in {item.casefold() for item in _HAZARD_CATEGORIES}:
+            if hazard_category(alert.event).casefold() != hazard_term:
+                continue
+        elif hazard_term and hazard_term not in alert.event.casefold():
+            continue
+        if event_term and alert.event.strip().casefold() != event_term:
             continue
         searchable = (
-            f"{alert.event} {alert.headline} {alert.area} "
-            f"{alert.description} {alert.source}"
+            f"{hazard_category(alert.event)} {alert.event} {alert.headline} {alert.area} "
+            f"{alert.description} {alert.instruction} {alert.source}"
         ).casefold()
         if all(term in searchable for term in terms):
             found.append(alert)
     return sorted(found, key=lambda item: item.priority)
+
+
+def hazard_digest(alerts: list[WeatherAlert]) -> list[str]:
+    now = datetime.now(UTC)
+    groups: dict[str, list[WeatherAlert]] = {}
+    labels: dict[str, str] = {}
+    for alert in alerts:
+        if (expires := _parse_time(alert.expires)) is not None and expires <= now:
+            continue
+        label = alert.event.strip() or "Unspecified hazard"
+        key = label.casefold()
+        labels[key] = label
+        groups.setdefault(key, []).append(alert)
+    if not groups:
+        return ["No active alerts to summarize."]
+    lines: list[str] = []
+    for key in sorted(groups, key=lambda item: (min(
+        alert.priority for alert in groups[item]
+    ), labels[item].casefold())):
+        group = groups[key]
+        areas = sorted(
+            {
+                area.strip()
+                for alert in group
+                for area in alert.area.split(";")
+                if area.strip()
+            },
+            key=str.casefold,
+        )
+        expiries = [
+            parsed
+            for alert in group
+            if (parsed := _parse_time(alert.expires)) is not None and parsed > now
+        ]
+        lines.append(f"{labels[key]}: {len(group)} alert{'s' if len(group) != 1 else ''}")
+        area_line = f"Affected areas: {len(areas)}"
+        if areas:
+            shown = areas[:5]
+            area_line += f" ({'; '.join(shown)}"
+            if len(areas) > len(shown):
+                area_line += f"; and {len(areas) - len(shown)} more"
+            area_line += ")"
+        lines.append(area_line)
+        if expiries:
+            earliest = min(expiries).astimezone().strftime("%B %d, %Y %I:%M %p")
+            lines.append(f"Earliest known expiry: {earliest}")
+        else:
+            lines.append("Earliest known expiry: not provided")
+    return lines
+
+
+def _regional_cache_key(scope: str, value: str) -> str:
+    normalized = value.strip().upper()
+    if scope == "nws":
+        normalized = "ALL"
+    return f"result:regional:{scope}:{normalized}"
+
+
+def _location_cache_key(location: WeatherLocation) -> str:
+    place = location.zone_id.strip().upper() or (
+        f"{location.latitude:.4f},{location.longitude:.4f}"
+    )
+    return f"result:place:{location.country_code.strip().upper()}:{place}"
+
+
+def _store_result(path: Path, key: str, result: AlertBrowserResult) -> None:
+    if result.stale or result.status == "stale" or result.status == "unsupported":
+        return
+    cache = _load_cache(path)
+    cache[key] = {
+        "area": result.area,
+        "source": result.source,
+        "checked_at": result.checked_at,
+        "alerts": [asdict(alert) for alert in result.alerts],
+        "status": result.status,
+        "note": result.note,
+        "detail_links": result.detail_links,
+    }
+    _save_cache(path, cache)
+
+
+def _cached_result(path: Path, key: str) -> AlertBrowserResult | None:
+    entry = _load_cache(path).get(key)
+    if entry is None:
+        return None
+    if not isinstance(entry, dict) or not isinstance(entry.get("alerts"), list):
+        raise TypeError("The saved alert result has an invalid format.")
+    try:
+        alerts = [
+            WeatherAlert(**item)
+            for item in entry["alerts"]
+            if isinstance(item, dict)
+        ]
+        if len(alerts) != len(entry["alerts"]):
+            raise TypeError("An alert record is not an object.")
+        checked_at = str(entry["checked_at"])
+        if not checked_at:
+            raise ValueError("The saved check time is missing.")
+        detail_links = entry.get("detail_links", {})
+        if not isinstance(detail_links, dict):
+            raise TypeError("Alert detail links are not an object.")
+        return AlertBrowserResult(
+            area=str(entry["area"]),
+            source=str(entry["source"]),
+            checked_at=checked_at,
+            alerts=alerts,
+            status=str(entry["status"]),
+            note=str(entry.get("note", "")),
+            detail_links={
+                str(identifier): str(link)
+                for identifier, link in detail_links.items()
+                if isinstance(identifier, str) and isinstance(link, str)
+            },
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError("The saved alert result has an invalid format.") from error
+
+
+def _stale_result(result: AlertBrowserResult, error: HttpError) -> AlertBrowserResult:
+    result.status = "stale"
+    result.stale = True
+    result.note = _join_notes(
+        result.note,
+        f"The latest refresh failed ({error}); showing results checked at "
+        f"{result.checked_at}.",
+    )
+    return result
 
 
 def parse_cap_alert(
