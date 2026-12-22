@@ -21,12 +21,14 @@
 - Move saved locations up or down without changing the default location.
 - Use compact labeled output for current, hourly, daily, historical, alert, and extra-weather
   results.
+- Retry oversized nationwide U.S. alert responses in bounded groups, reporting partial
+  or unavailable results rather than treating a failed request as an all-clear.
 
 ### Distribution status
 
-Version 1.0 is the current BT source version. PR #1 is the review path; physical-device
-testing and Code Store checks/submission remain separate release gates. This note does not
-claim device deployment.
+Version 1.0 is available as a GitHub source release. The nationwide alert fix was deployed
+and checked on a BT Speak. A full physical-device UI walkthrough, Code Store checks, and
+Code Store review remain separate from the GitHub release.
 
 ## 0.2 — Location navigation and help
 

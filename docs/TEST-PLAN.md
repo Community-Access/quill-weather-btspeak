@@ -231,5 +231,6 @@ When repeat count is greater than one, the repeated file must contain identical 
 - review unusual network or coverage responses encountered at the tester's location;
 - confirm and upload from BT Code on the device.
 
-The current 1.0 source is not represented as deployed, device-tested, or submitted. Record
-results here only after running the checks for this exact version.
+The 1.0 weather code and nationwide alert fix were deployed to a BT Speak, where a live
+nationwide alert request succeeded. The full UI walkthrough and device-side Code Store
+checks above have not been verified. Record results only after running those checks.
