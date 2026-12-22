@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import importlib.util
+import sys
 import tempfile
+import types
 import wave
 from datetime import date
 from pathlib import Path
@@ -122,16 +125,77 @@ def test_seen_release_version_is_persisted_separately() -> None:
         store = WeatherStore(Path(temporary))
         assert store.load_seen_release_version() == ""
 
-        store.save_seen_release_version("0.2")
+        store.save_seen_release_version(__version__)
 
         restored = WeatherStore(Path(temporary))
-        assert restored.load_seen_release_version() == "0.2"
+        assert restored.load_seen_release_version() == __version__
         assert restored.settings_path.exists() is False
 
 
 def test_current_version_is_in_the_release_history() -> None:
     assert __version__ in RELEASE_NOTES
     assert release_note_lines("0.1")[0] == "Quill Weather 0.1"
+    initial_notes = "\n".join(release_note_lines("0.1")).casefold()
+    current_notes = "\n".join(release_note_lines(__version__)).casefold()
+    assert "combined all locations report" in initial_notes
+    assert "dots 3-5-6" not in initial_notes
+    assert any(
+        "dots 3-5-6" in line.casefold()
+        for line in release_note_lines(__version__)
+    )
+    assert "does not change the default location" in current_notes
+
+
+def test_location_navigation_uses_device_chord_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    dialogs = types.ModuleType("BTSpeak.dialogs")
+
+    class MenuItem:
+        def __init__(self, title: str, **_kwargs: object) -> None:
+            self.title = title
+            self.dependency = None
+
+        def get_title(self) -> str:
+            return self.title
+
+    captured: dict[str, object] = {}
+
+    def dynamic_menu(items: list[MenuItem], **kwargs: object) -> None:
+        captured["items"] = items
+        captured.update(kwargs)
+
+    dialogs.DynamicMenuDialog = object
+    dialogs.DynamicMenuItem = MenuItem
+    dialogs.InputField = object
+    dialogs.dynamic_menu = dynamic_menu
+    btspeak = types.ModuleType("BTSpeak")
+    btspeak.dialogs = dialogs
+    btspeak.host = types.ModuleType("BTSpeak.host")
+    btspeak.script = types.ModuleType("BTSpeak.script")
+    curses = types.ModuleType("curses")
+    curses.KEY_F13 = 1013
+    curses.KEY_F14 = 1014
+    monkeypatch.setitem(sys.modules, "BTSpeak", btspeak)
+    monkeypatch.setitem(sys.modules, "BTSpeak.dialogs", dialogs)
+    monkeypatch.setitem(sys.modules, "curses", curses)
+    monkeypatch.delenv("BTSIM_ACTIVE", raising=False)
+
+    spec = importlib.util.spec_from_file_location(
+        "weather_ui_test", Path(__file__).parent.parent / "bt_weather" / "ui_bt.py"
+    )
+    assert spec is not None and spec.loader is not None
+    ui_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ui_module)
+    location = types.SimpleNamespace(identifier="one", label="Tucson")
+    service = types.SimpleNamespace(locations=[location], primary_id="one")
+    ui_module.WeatherUI(service, None, None).show_all_locations()
+
+    keys = captured["global_keys"]
+    assert set(keys) == {curses.KEY_F13, curses.KEY_F14}
+    menu = types.SimpleNamespace(menu=captured["items"], selection=0)
+    keys[curses.KEY_F14](menu=menu)
+    assert menu.selection == 1
+    keys[curses.KEY_F13](menu=menu)
+    assert menu.selection == 0
 
 
 def test_provider_failure_uses_explicit_stale_cache() -> None:

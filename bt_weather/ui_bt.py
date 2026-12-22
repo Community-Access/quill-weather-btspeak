@@ -8,7 +8,7 @@ from functools import partial
 from logging import Logger
 from pathlib import Path
 
-from BTSpeak import dialogs, host
+from BTSpeak import dialogs, host, script
 from BTSpeak.dialogs import DynamicMenuDialog, DynamicMenuItem, InputField
 
 from bt_weather import __version__, alert_sound, date_query
@@ -28,15 +28,25 @@ from bt_weather.render import (
 from bt_weather.service import WeatherService
 
 
+def _location_navigation_keys() -> tuple[str | int, str | int]:
+    if os.environ.get("BTSIM_ACTIVE") == "1":
+        return "\u2834", "\u2826"
+    import curses
+
+    return curses.KEY_F14, curses.KEY_F13
+
+
 class WeatherUI:
     def __init__(self, service: WeatherService, logger: Logger, extras) -> None:
         self.service = service
         self.logger = logger
         self.extras = extras
         self.report: WeatherReport | None = None
+        self.help_directory: Path | None = None
 
     def run(self, help_directory: Path) -> None:
-        host.push_app_context("quill-weather", help_dir=help_directory)
+        self.help_directory = help_directory.resolve()
+        host.push_app_context("quill-weather", help_dir=self.help_directory)
         try:
             self._show_whats_new_if_needed()
             dialogs.dynamic_menu(
@@ -63,14 +73,14 @@ class WeatherUI:
         if report is None:
             return "Weather is not available."
         self.report = report
-        dialogs.view_lines(current_report_lines(report, self.service.settings))
+        self._view_lines(current_report_lines(report, self.service.settings))
         return None
 
     def show_hourly(self) -> str | None:
         report = self._refresh()
         if report is None:
             return "The hourly forecast is not available."
-        dialogs.view_lines(hourly_lines(report, self.service.settings))
+        self._view_lines(hourly_lines(report, self.service.settings))
         return None
 
     def show_all_locations(self) -> str | None:
@@ -91,7 +101,15 @@ class WeatherUI:
                     action=partial(self._show_saved_location, location.identifier),
                 )
             )
-        dialogs.dynamic_menu(items, title="All Locations")
+        next_key, previous_key = _location_navigation_keys()
+        dialogs.dynamic_menu(
+            items,
+            title="All Locations",
+            global_keys={
+                next_key: partial(self._move_location_selection, 1),
+                previous_key: partial(self._move_location_selection, -1),
+            },
+        )
         return None
 
     def _show_all_location_summaries(self) -> None:
@@ -102,7 +120,7 @@ class WeatherUI:
                 lines.append(f"{location.label}: weather is not available.")
                 continue
             lines.extend(["", *current_report_lines(report, self.service.settings)])
-        dialogs.view_lines(lines)
+        self._view_lines(lines)
 
     def _show_saved_location(self, identifier: str) -> None:
         location = next(
@@ -114,7 +132,7 @@ class WeatherUI:
             return
         report = self._refresh(location, announce=True)
         if report is not None:
-            dialogs.view_lines(current_report_lines(report, self.service.settings))
+            self._view_lines(current_report_lines(report, self.service.settings))
 
     def show_release_notes(self) -> str | None:
         dialogs.dynamic_menu(
@@ -130,7 +148,7 @@ class WeatherUI:
         return None
 
     def _show_release_notes_for(self, version: str) -> None:
-        dialogs.view_lines(release_note_lines(version))
+        self._view_lines(release_note_lines(version))
 
     def _show_whats_new_if_needed(self) -> None:
         if self.service.seen_release_version == __version__:
@@ -138,7 +156,7 @@ class WeatherUI:
         notes = RELEASE_NOTES.get(__version__)
         if notes is None:
             raise ValueError(f"Release notes are missing for version {__version__}.")
-        dialogs.view_lines(
+        self._view_lines(
             [
                 f"What's New in Quill Weather {__version__}",
                 "",
@@ -397,7 +415,7 @@ class WeatherUI:
             source="Quill Weather for BT Speak",
         )
         self._announce_alerts([alert], persist=False)
-        dialogs.view_lines(alert_detail_lines(alert))
+        self._view_lines(alert_detail_lines(alert))
         return None
 
     def show_history(self) -> str | None:
@@ -518,7 +536,7 @@ class WeatherUI:
                     f"{'warmer' if difference_c > 0 else 'colder'} than the "
                     f"average of {len(past)} earlier years."
                 )
-            dialogs.view_lines(
+            self._view_lines(
                 [
                     text,
                     f"Years compared: {len(past)}.",
@@ -540,7 +558,7 @@ class WeatherUI:
             with dialogs.activity(message):
                 result = work(location)
             lines = result if isinstance(result, list) else [str(result)]
-            dialogs.view_lines(lines)
+            self._view_lines(lines)
         except HttpError as error:
             return str(error)
         except Exception:
@@ -568,7 +586,7 @@ class WeatherUI:
             )
             if query.note or note:
                 lines = [text for text in (query.note, note) if text] + [""] + lines
-            dialogs.view_lines(lines)
+            self._view_lines(lines)
         except (DateQueryError, HttpError, ValueError) as error:
             return str(error)
         except Exception:
@@ -596,7 +614,7 @@ class WeatherUI:
             )
             if query.note or note:
                 lines = [text for text in (query.note, note) if text] + [""] + lines
-            dialogs.view_lines(lines)
+            self._view_lines(lines)
         except (DateQueryError, HttpError, ValueError) as error:
             return str(error)
         except Exception:
@@ -616,7 +634,7 @@ class WeatherUI:
             end = date_query.parse(end_text, today=date.today()).end
             with dialogs.activity("Loading date range"):
                 result = self.service.history_range(start, end)
-            dialogs.view_lines(
+            self._view_lines(
                 range_lines(result, self.service.settings.temperature_unit)
             )
         except (DateQueryError, HttpError, ValueError) as error:
@@ -629,11 +647,11 @@ class WeatherUI:
     def provider_status(self) -> str | None:
         report = self.report or self.service.load_cached(self.service.primary)
         if report is not None:
-            dialogs.view_lines(source_lines(report) + self._platform_status_lines())
+            self._view_lines(source_lines(report) + self._platform_status_lines())
             return None
         status = self.service.store.load_provider_status()
         if status:
-            dialogs.view_lines(
+            self._view_lines(
                 [
                     f"Weather source: {status.get('report_source', 'unknown')}",
                     f"Weather status: {status.get('report_status', 'unknown')}",
@@ -645,7 +663,7 @@ class WeatherUI:
                 ]
             )
             return None
-        dialogs.view_lines(
+        self._view_lines(
             ["No provider has been checked yet.", *self._platform_status_lines()]
         )
         return None
@@ -661,6 +679,43 @@ class WeatherUI:
             ),
             "No background service is installed by this project.",
         ]
+
+    def _move_location_selection(
+        self,
+        direction: int,
+        menu: DynamicMenuDialog,
+    ) -> str:
+        visible = [
+            index
+            for index, item in enumerate(menu.menu)
+            if item.dependency is None or item.dependency()
+        ]
+        if not visible:
+            raise RuntimeError("The All Locations menu has no available entries.")
+        try:
+            current = visible.index(menu.selection)
+        except ValueError:
+            current = 0
+        menu.selection = visible[(current + direction) % len(visible)]
+        return menu.menu[menu.selection].get_title()
+
+    def _view_lines(self, lines: list[str] | str) -> None:
+        if self.help_directory is None:
+            raise RuntimeError("Quill Weather help is unavailable before the app starts.")
+        rendered_lines = lines.splitlines() if isinstance(lines, str) else lines
+        if not rendered_lines:
+            return
+        output_path = Path(script.getTemporaryDirectory()) / "quill-weather-output.txt"
+        output_path.write_text("\n".join(rendered_lines) + "\n", encoding="utf-8")
+        if os.environ.get("BTSIM_ACTIVE") == "1":
+            # The simulator's view_file shim does not implement app-specific help arguments.
+            dialogs.view_file(output_path)
+            return
+        dialogs.view_file(
+            output_path,
+            help_dir=self.help_directory,
+            help_topic="quill-weather",
+        )
 
     def _refresh(
         self,
@@ -736,7 +791,7 @@ class WeatherUI:
             return
         alert = next((item for item in report.alerts if item.identifier == identifier), None)
         if alert is not None:
-            dialogs.view_lines(alert_detail_lines(alert))
+            self._view_lines(alert_detail_lines(alert))
 
     def _choose_location(
         self,

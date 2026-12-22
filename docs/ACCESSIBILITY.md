@@ -16,6 +16,13 @@ Quill Weather for BT Speak uses option 2: the native BT UI model. It does not dr
 - M-Chord or F10: app menu where provided
 - H-Chord: context help
 
+### All Locations
+
+- Dots 3-5-6-Chord: select the next summary or saved location
+- Dots 2-3-6-Chord: select the previous summary or saved location
+- Enter or Dot 8: open the selected report
+- The list wraps at either end; H-Chord opens app-specific help in the menu and report viewers.
+
 ### Main shortcuts
 
 - C: Current Weather

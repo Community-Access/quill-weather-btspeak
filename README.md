@@ -29,39 +29,70 @@ The complete BTSpeak-specific documentation is in [docs](./docs):
 - [Platform background-work request](./docs/PLATFORM-BACKGROUND-REQUEST.md)
 - [Background alert feasibility](./docs/BACKGROUND-FEASIBILITY.md)
 
-## What works in 0.2
+## Features by release
 
-- browse saved locations individually or read all summaries;
-- keep the current default location when adding additional cities;
-- show version-specific "What's New" once after the first launch of each version;
-- browse current and historical release notes from the main menu;
-- search and save locations with Open-Meteo Geocoding;
-- Open-Meteo current, hourly, daily, UV, sunrise, and sunset source data;
-- saved current-location detection through BTSpeak geolocation (public IP, not GPS);
-- U.S. National Weather Service active alert fetching;
-- Environment and Climate Change Canada active alerts;
-- alert list and authoritative alert-detail text;
-- no-alert, unsupported, unavailable, and stale states;
-- provider/source status;
-- temperature/wind units;
-- forecast lengths and alert severity filtering;
-- muted alert names and configurable alert sound repeats;
-- past-date, same-date, and bounded date-range weather history;
-- Weather Around Me, NWS station observations, forecast discussion, and hazardous outlook;
-- severe-storm and tropical-storm outlooks;
-- pollen and marine conditions where provider coverage exists;
-- warmer-or-colder-than-usual comparison from historical data;
-- compact or sentence report style;
-- atomic app-private JSON state under `host.app_data_path`;
-- local fixture mode for deterministic Windows development;
-- pytest unit coverage;
-- `btsim` scenario coverage;
-- the existing Quill Weather alert sound, bundled as a 0.9-second WAV under its MIT notice;
-- configurable cue repetition and persisted alert-ID deduplication;
-- a Test Alert action for sound, speech, Braille request, and full details.
+The lists below separate the original 0.1 feature set from the additions and changes in
+0.2. Together they describe the current application.
 
-Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is prepared for
-testing; physical-device verification and Code Store submission are still pending.
+### 0.1 — Initial feature set
+
+**Weather and locations**
+
+- Search for places with Open-Meteo Geocoding, save them, and choose a default location.
+- Read current conditions, hourly forecasts, daily forecasts, and an All Locations
+  combined report.
+- Read temperature, feels-like temperature, humidity, wind, gusts, cloud cover, pressure,
+  UV, sunrise and sunset, moon phase, air quality, and local-time information when available.
+- Use BTSpeak geolocation to suggest the device's location from its public network address;
+  this is not GPS.
+
+**Alerts and status**
+
+- Fetch U.S. National Weather Service alerts and Canadian Environment and Climate Change
+  Canada alerts for supported locations.
+- Browse active alerts and read their authoritative headline, area, severity, urgency,
+  description, instructions, issue time, and expiry time.
+- Distinguish no active alerts from unsupported coverage, provider failure, and stale data.
+- Inspect provider, source, result status, and last-checked time.
+- Configure minimum alert severity, muted alert names, sound on or off, and alert-sound
+  repetitions.
+- Hear a new-alert cue and spoken/Braille announcement, with alert-ID deduplication to
+  avoid repeating the same alert on refresh; use Test Alert to check the cue and details.
+
+**History and additional weather**
+
+- Review a past date, compare the same date across years, or request a bounded date range.
+- Use Weather Around Me, nearby NWS station readings, Forecast Discussion, and Hazardous
+  Weather Outlook.
+- Check severe-storm and tropical-storm outlooks, pollen and marine conditions where
+  provider coverage exists, and warmer-or-colder-than-usual historical comparisons.
+
+**Controls and reports**
+
+- Use native BT Speak menus, choices, forms, and text viewers with speech and optional
+  Braille output, plus local app help.
+- Choose Fahrenheit or Celsius, wind units, hourly and daily forecast lengths, optional
+  weather details, and compact or sentence-style reports.
+- Keep settings and weather state in atomic app-private JSON files. Use deterministic
+  fixtures and `btsim` scenarios for Windows development and testing.
+
+### 0.2 — Location navigation and help
+
+- All Locations now offers Read All Summaries and a direct entry for each saved city.
+- Move between those entries with dots 3-5-6-Chord for next and dots 2-3-6-Chord for
+  previous; press Enter or Dot 8 to open the selected report.
+- Opening an individual location's report does not make it the default.
+- Adding another city preserves the existing default. The first saved city remains the
+  default until the user explicitly selects another, and the save result explains whether
+  the default changed.
+- Press H-Chord for detailed Quill Weather help in menus, forms, and report viewers.
+  Weather reports remain plain text; Markdown markers are not spoken as content.
+- See version-specific What's New once after each app-version change, and browse current
+  or earlier release notes from the main menu.
+
+Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is deployed to the
+configured development BT Speak and passed its remote compile check. The physical UI
+walkthrough and Code Store submission are still pending.
 
 ## Current limitations
 

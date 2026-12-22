@@ -42,6 +42,7 @@ The main menu contains:
 - Provider Status
 
 Press Enter or Dot 8 to activate the selected row. Press Z-Chord or Escape to leave the current menu level.
+Press H-Chord anywhere in Quill Weather for detailed help about the app and its navigation.
 
 ## What's New and Release Notes
 
@@ -73,6 +74,11 @@ using it as the default.
 Choose All Locations to open a menu with Read All Summaries and one action for each saved
 location. Read All Summaries preserves the combined report. Choose a location to read its
 full weather summary directly; the selected location is not made the default.
+
+In the All Locations menu, dots 3-5-6-Chord selects the next entry and dots 2-3-6-Chord
+selects the previous entry. The list wraps at either end. Press Enter or Dot 8 to open the
+selected summary or location. H-Chord opens Quill Weather help from the menu and from report
+viewers; the weather output itself is plain text, not spoken Markdown.
 
 ## Current Weather
 

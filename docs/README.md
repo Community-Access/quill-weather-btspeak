@@ -3,8 +3,10 @@
 Quill Weather for BT Speak 0.2 is a native **BT UI** application inspired by Quill Weather's portable domain and provider architecture. It is not a renamed Quill Windows build and it does not claim feature parity with Quill Weather 3.x.
 
 Version 0.1 was accepted and published in the BT Code Store. Version 0.2 adds location
-browsing, stable default-location behavior, and version-aware release notes. It is prepared
-for device testing; 0.2 has not yet been submitted. The app bundles the existing Quill
+browsing, stable default-location behavior, version-aware release notes, location navigation
+chords, and detailed H-Chord help throughout the app. It is deployed to the configured
+development BT Speak and passed its remote compile check; it has not been submitted to the
+Code Store. The app bundles the existing Quill
 Weather alert cue as a WAV and implements
 forecast, U.S./Canadian alerts, history, around-me, pollen, marine, and storm-awareness
 surfaces through native BTSpeak controls. No `C:\QUILL` code is changed or imported at

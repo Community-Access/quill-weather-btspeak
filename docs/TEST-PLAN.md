@@ -219,13 +219,22 @@ part of its release process.
 
 Windows unit tests and simulator scenarios are run from the development source. The fresh
 profile scenario verifies the upgrade notice and release-note navigation; the returning
-launch scenario reuses that profile to verify that the notice is not repeated. Physical
-BT Speak testing and the device-side Code Store checks remain pending.
+launch scenario reuses that profile to verify that the notice is not repeated. Version 0.2
+is deployed to the development BT Speak and passed a remote compile check. The physical UI
+walkthrough and device-side Code Store checks remain pending.
 
-The current 0.2 checks passed: 22 pytest tests, `btsim check`, the fresh-profile scenario,
-the returning-launch scenario, and a Windows wheel build with application and documentation
-contents verified. These checks do not replace physical BT Speak or BT Code submission
-validation.
+Version 0.2 passed 22 pytest tests, Ruff, `btsim check`, the fresh-profile scenario, and the
+returning-launch scenario. It adds All Locations chord navigation and app-specific H-Chord
+help; those require the focused checks below as well as a physical UI walkthrough.
+
+- verify dots 3-5-6 and dots 2-3-6 move through All Locations entries in both directions;
+- the simulator scenario sends the corresponding Braille characters because its keyboard
+  shim does not synthesize arbitrary chords; it does not verify the device's F13 and F14 keys;
+- verify Enter opens the selected summary or saved location without changing the default;
+- verify H-Chord opens Quill Weather help in menus, forms, and report viewers;
+- H-Chord behavior in a report viewer requires physical-device verification; the simulator
+  viewer does not implement app-specific help arguments;
+- verify report content remains plain text and does not expose Markdown markers;
 
 - complete the full physical BT Speak keyboard/speech/Braille/audio walkthrough;
 - verify every rich feature in its real menu context;

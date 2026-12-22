@@ -11,7 +11,8 @@ surfaces are intentionally replaced or omitted rather than simulated.
 | Hourly forecast | Yes | Yes | 1-48 hours |
 | Daily/extended forecast | Yes | Yes | 1-10 days |
 | Saved/default locations | Yes | Yes | Private BT project data |
-| Browse saved locations | Yes | Yes | All Locations menu supports direct reports and all summaries |
+| Browse saved locations | Yes | Yes | Direct reports and summaries; next/previous location chords |
+| Contextual app help | Yes | Yes | H-Chord works in menus, forms, and report viewers |
 | Current-location shortcut | Yes | Yes | Public-IP BTSpeak geolocation; no GPS claim |
 | Location search | Yes | Yes | Open-Meteo with simple-query retry |
 | U.S. NWS alerts | Yes | Yes | Point, active-alert, station, and text products |

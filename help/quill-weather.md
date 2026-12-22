@@ -1,37 +1,55 @@
-# Quill Weather for BT Speak Help
+# Quill Weather Help
 
-Quill Weather for BT Speak is a native BT UI weather application inspired by Quill Weather's portable provider and data-model architecture.
+Press H-Chord anywhere in Quill Weather to open this help. It is also available while reading a weather report, alert, history result, release note, or What's New.
 
-Current Weather presents active alert status first, then current conditions, forecast, and source/freshness information.
+## Main menu
 
-Active Alerts opens a list of alerts. Press Enter to read the full alert. A result that says alerts could not be checked is not the same as no alerts.
+- Current Weather refreshes the default location and reads its report.
+- Active Alerts lists supported active alerts. Select one to read its full details.
+- Hourly Forecast reads the configured number of forecast hours.
+- All Locations lets you read one combined summary or open a saved location directly.
+- Weather History offers a past date, same date across years, or a date range.
+- More Weather offers nearby precipitation, station readings, outlooks, pollen, marine conditions, and other sources.
+- Locations lets you add, choose, or delete saved places.
+- Settings controls units, forecast length, alert filtering, and report details.
+- Provider Status explains sources, freshness, and limitations.
+- Release Notes opens current and earlier release information.
+- Test Alert demonstrates the alert cue and announcement without contacting a weather provider.
 
-Locations lets you search, save, select, and delete places. The first saved location becomes
-the default; adding later places does not change it. Select a saved place to change the
-default. All Locations opens direct reports for each saved place or the combined summary.
+Use the first letter shown in the menu to activate an item. Enter or Dot 8 activates the selected item. Z-Chord or Escape leaves the current menu or form.
 
-After an app update, "What's New" is shown once for that version. Choose Release Notes from
-the main menu to review current or historical changes.
+## Browse locations
 
-Settings controls temperature and wind units, forecast length, report details, alert sound,
-minimum severity, muted alert names, and history years.
+Choose All Locations for a row for Read All Summaries and a row for each saved place. Move through these entries with the normal menu navigation or:
 
-Weather History provides past-date, same-date-over-years, and date-range reports. More
-Weather provides nearby precipitation, nearby NWS stations, forecaster text, hazardous and
-severe outlooks, tropical storms, pollen, marine conditions, and a comparison with usual
-weather.
+- Dots 3-5-6-Chord: select the next entry.
+- Dots 2-3-6-Chord: select the previous entry.
+- Enter or Dot 8: open the selected summary or location report.
 
-Provider Status explains which source supplied the report, whether the result is current
-or stale, when it was checked, and any provider limitation. It also explicitly reports that
-background checks are not available in the current BT Code sandbox.
+The location chords wrap from the last entry to the first, and from the first to the last. The selected location is not made the default just by opening its report. To change the default, use Locations and select that place.
 
-Test Alert plays the Quill Weather alert cue, interrupts with a test message, sends the message to Braille when a display is attached, and opens the full test details. It does not contact a provider or change real alert history.
+## Weather reports
 
-In Settings, Play a sound for new alerts controls the cue. Alert sound repetitions chooses one through five copies of the same cue with a short silence between them. Disabling sound does not disable alert text or speech.
+Current Weather and a saved-location entry show the location, alert status, current conditions, daily forecast, and source/freshness information. Hourly Forecast shows the configured forecast hours. Report text is plain text; Quill Weather does not read Markdown markers aloud.
 
-Press Z-Chord or Escape to leave the current menu. H-Chord opens the topic for the current application context.
+If a result is stale, unavailable, or unsupported, the report identifies that state. An unavailable alert source does not mean there are no alerts. Quill Weather is supplemental information and is not guaranteed emergency alert delivery.
 
-This BT Code version is supplemental weather information. It is not guaranteed emergency
-alert delivery, and the normal project sandbox cannot start a background service when the
-device boots. A platform request for a managed scheduler and accessible deduplicated
-notification service is included in the packaged documentation.
+## Alerts
+
+Choose Active Alerts and select an alert to read its official headline, area, severity, description, instructions, issue time, expiry, and source. Alert sound can be disabled without disabling spoken or Braille alert text.
+
+Test Alert is only a local demonstration. It makes no network request and does not alter real alert history.
+
+## Locations and settings
+
+In Locations, choose Add Location to search for a place, Current Location to use the device's network-based location estimate, or a saved place to make it the default. Deletion requires confirmation and defaults to No.
+
+Settings includes temperature and wind units, hourly and daily forecast lengths, minimum alert severity, muted alert names, alert sound and repetitions, history years, report style, and optional forecast details. Canceling a form does not save changes.
+
+## History and more weather
+
+Weather History accepts a past date such as "yesterday" or "3 months ago", a month and day to compare across years, or a date range. More Weather provides additional on-demand sources. Their coverage depends on the selected location and each source; the result explains when a source cannot provide data.
+
+## What's New and Release Notes
+
+What's New appears once after an app version changes. Choose Release Notes from the main menu to review the current or a previous version.

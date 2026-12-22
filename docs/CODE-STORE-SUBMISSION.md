@@ -2,10 +2,11 @@
 
 ## Status
 
-Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is prepared in the
-Windows development source and passes the simulator and unit checks. It is not yet verified
-on a physical BT Speak or submitted to the Code Store. Complete device testing and the
-device-side packaging checks before submitting 0.2 from BT Code.
+Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is deployed to
+the development BT Speak, passes the simulator and unit checks, and passed a remote compile
+check. It is not yet verified through a full physical UI walkthrough or submitted to the
+Code Store. Complete device testing and device-side packaging checks before submitting
+0.2 from BT Code.
 
 The wheel must contain exactly:
 
@@ -148,7 +149,7 @@ delivery.
 ## Versioning
 
 - Current local version: `0.2`
-- Version 0.1 was accepted and published; 0.2 remains pending device testing and submission.
+- Version 0.1 was accepted and published; 0.2 remains pending Code Store checks and submission.
 - BT Code asks the store for the next free version.
 - Increment the version for every uploaded change, including documentation or sound-only changes.
 
