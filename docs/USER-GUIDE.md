@@ -153,6 +153,11 @@ checked time if refresh fails. MeteoAlarm alerts cover the selected country, may
 and include the provider's disclaimer and national issuer attribution; they are not
 location-specific.
 
+If a nationwide NWS response is too large, the app retries in smaller severity groups,
+and, if needed, land and marine groups. Results are marked partial if the 1,000-alert
+limit or another documented limit is reached. If a group cannot be retrieved safely,
+choose a state or territory instead; a previously cached result may be shown as stale.
+
 ## Alert sound and announcement
 
 The app plays the existing Quill Weather alert cue for a newly encountered alert while the app is open. The bundled WAV is 0.9 seconds, mono 16-bit PCM, and is played through BTSpeak's `host.play_wav` path. More than one repetition concatenates the same cue with a short silence; it does not replace or synthesize a different sound.

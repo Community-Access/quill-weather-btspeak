@@ -8,7 +8,13 @@ from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree
 
 from bt_weather.alert_sources import ECCC_URL, parse_canadian_alerts
-from bt_weather.http import HttpError, get_bytes, get_json, query_url
+from bt_weather.http import (
+    HttpError,
+    HttpResponseTooLarge,
+    get_bytes,
+    get_json,
+    query_url,
+)
 from bt_weather.models import WeatherAlert, WeatherLocation
 from bt_weather.providers import parse_alerts
 from bt_weather.storage import write_json_atomic
@@ -102,6 +108,7 @@ _METNO_FEED_TTL = 10 * 60
 _METEOALARM_FEED_TTL = 4 * 60
 _MAX_PAGES = 10
 _MAX_ALERTS = 1000
+_NWS_SEVERITIES = ("Extreme", "Severe", "Moderate", "Minor", "Unknown")
 _METEOALARM_DISCLAIMER = (
     "Time delays between this website and the www.meteoalarm.org website are possible. "
     "For the most up-to-date awareness information as published by the participating "
@@ -534,10 +541,54 @@ def _nws_regional(area: str) -> AlertBrowserResult:
     if region:
         query["area"] = region
     endpoint = query_url(NWS_URL, query)
-    rows, note = _pages(endpoint, allowed_host="api.weather.gov")
+    try:
+        rows, note = _pages(endpoint, allowed_host="api.weather.gov")
+    except HttpResponseTooLarge:
+        if region:
+            raise
+        rows, note = _nws_partitioned()
     raw = {"features": rows}
     alerts = _active(parse_alerts(raw))
     return _result(region or "All U.S. National Weather Service areas", "National Weather Service", alerts, note)
+
+
+def _nws_partitioned() -> tuple[list[dict], str]:
+    features: list[dict] = []
+    seen: set[str] = set()
+    note = ""
+    for severity in _NWS_SEVERITIES:
+        query = {"status": "actual", "severity": severity}
+        try:
+            batches = [_pages(query_url(NWS_URL, query), allowed_host="api.weather.gov")]
+        except HttpResponseTooLarge:
+            try:
+                batches = [
+                    _pages(
+                        query_url(NWS_URL, {**query, "region_type": region}),
+                        allowed_host="api.weather.gov",
+                    )
+                    for region in ("land", "marine")
+                ]
+            except HttpResponseTooLarge as error:
+                raise HttpError(
+                    "Nationwide alerts are too large to retrieve safely. "
+                    "Choose a U.S. state or territory instead.",
+                    temporary=False,
+                ) from error
+        for rows, page_note in batches:
+            note = _join_notes(note, page_note)
+            for row in rows:
+                identifier = row.get("id") or row["properties"].get("id")
+                if isinstance(identifier, str) and identifier:
+                    if identifier in seen:
+                        continue
+                    seen.add(identifier)
+                features.append(row)
+                if len(features) >= _MAX_ALERTS:
+                    return features, _join_notes(
+                        note, "The result was limited to the first 1,000 alerts."
+                    )
+    return features, note
 
 
 def _pages(endpoint: str, *, allowed_host: str) -> tuple[list[dict], str]:
