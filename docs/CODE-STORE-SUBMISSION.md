@@ -2,10 +2,9 @@
 
 ## Status
 
-Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is prepared in the
-Windows development source and passes the simulator and unit checks. It is not yet verified
-on a physical BT Speak or submitted to the Code Store. Complete device testing and the
-device-side packaging checks before submitting 0.2 from BT Code.
+The local source version is 1.0. This guide describes the submission workflow; it does not
+claim that the current source has been copied to a BT Speak, device-tested, or submitted to
+the Code Store. Complete device testing and device-side packaging checks before submission.
 
 The wheel must contain exactly:
 
@@ -29,9 +28,11 @@ The package configuration includes:
 The package excludes:
 
 - `.venv`;
+- `.btsim`;
 - `build/`;
 - `dist/`;
 - `__pycache__`;
+- `.pyc` and other Python bytecode;
 - `.pytest_cache`;
 - `.egg-info`;
 - `.dist-info`;
@@ -39,6 +40,23 @@ The package excludes:
 - logs and JSON traces.
 
 The user guide and developer documentation remain source files in the downloaded project.
+
+## Sandbox and source-only boundary
+
+BT Code projects run in the device's sandbox. This project uses network access for its
+documented weather providers and stores settings, locations, reports, caches, and sound
+variants only in `host.app_data_path("quill-weather-btspeak")`. It does not read the user's
+private dotfiles, write system paths, request root, install system packages, create a
+systemd unit, or start a service.
+
+Ship reviewed Python source, help/docs, and the licensed WAV asset only. Do not submit
+executables, native libraries, bytecode, a virtual environment, simulator profiles, build
+output, logs, traces, or private app state. The store rejects compiled programs and systemd
+units and checks that the wheel contains only one project folder and its record.
+
+`btsim` is a development simulator, not a security boundary. Its checks and scenario tests
+do not prove device sandbox enforcement or hardware behavior. Run the actual Code Store
+checks on the intended BT Speak before submission.
 
 ## Why there is one project folder
 
@@ -53,7 +71,7 @@ quill-weather/
     docs/
     help/
     sounds/
-quill_weather-0.2.dist-info/
+quill_weather-1.0.dist-info/
 ```
 
 The wheel record name uses underscores because Python packaging normalizes hyphens, while the Code Store moves the `quill-weather` project folder into the Projects directory.
@@ -75,6 +93,8 @@ The wheel record name uses underscores because Python packaging normalizes hyphe
 3. Verify no logs contain private data.
 4. Run tests from the Windows development source or a non-Store device copy. The
    `-StoreSource` deployment intentionally excludes `tests/`.
+   The Windows simulator runs with the Windows user's permissions; do not treat it as a
+   sandbox test.
 
 ```powershell
 C:\bt\.venv-btspeak\Scripts\pytest.exe C:\bt\btspeak-weather -q
@@ -92,7 +112,8 @@ C:\bt\.venv-btspeak\Scripts\btsim.exe test C:\bt\btspeak-weather `
 6. Inspect the wheel. It must hold one `quill-weather/` folder plus its `quill_weather-...dist-info/` record.
 7. Run the device's Code Store checks through Send to Code Store.
 
-For the current final wheel, the verified checks are:
+The previously accepted 0.1 wheel reported these device-side checks. They are historical
+results, not checks of the current 1.0 source:
 
 - `wheel_layout=ok`;
 - `forbidden=[]`;
@@ -104,8 +125,8 @@ For the current final wheel, the verified checks are:
 - the managed-background request is present;
 - tests, simulator profiles, and private JSON state are absent.
 
-Those verified checks describe the accepted 0.1 wheel. The 0.2 wheel still needs the
-device-side Code Store layout, dependency, privilege, and forbidden-file checks.
+The current 1.0 source has not yet been checked by BT Code on a device. Do not treat older
+wheel checks as verification of this version.
 
 ## Submit from the device
 
@@ -147,8 +168,8 @@ delivery.
 
 ## Versioning
 
-- Current local version: `0.2`
-- Version 0.1 was accepted and published; 0.2 remains pending device testing and submission.
+- Current local version: `1.0`
+- Device-side checks and Code Store submission for 1.0 remain pending.
 - BT Code asks the store for the next free version.
 - Increment the version for every uploaded change, including documentation or sound-only changes.
 

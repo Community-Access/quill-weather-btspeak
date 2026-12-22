@@ -40,6 +40,22 @@ class OpenMeteoNwsProvider:
         text = query.strip()
         if not text:
             return LocationResult(error="Enter a location.")
+        try:
+            coordinates = _coordinates(text)
+        except ValueError as error:
+            return LocationResult(error=str(error))
+        if coordinates is not None:
+            latitude, longitude = coordinates
+            return LocationResult(
+                locations=[
+                    WeatherLocation(
+                        identifier=f"coordinates-{latitude:.4f}-{longitude:.4f}",
+                        name=f"{latitude:.4f}, {longitude:.4f}",
+                        latitude=latitude,
+                        longitude=longitude,
+                    )
+                ]
+            )
         candidates = [text]
         if "," in text:
             candidates.append(text.partition(",")[0].strip())
@@ -374,6 +390,19 @@ def _list_number(values: list[Any], index: int) -> float | None:
 
 def _list_text(values: list[Any], index: int) -> str:
     return safe_text(values[index]) if index < len(values) else ""
+
+
+def _coordinates(query: str) -> tuple[float, float] | None:
+    parts = query.split(",")
+    if len(parts) != 2:
+        return None
+    try:
+        latitude, longitude = (float(part.strip()) for part in parts)
+    except ValueError:
+        return None
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise ValueError("Coordinates must be latitude, longitude within the world.")
+    return latitude, longitude
 
 
 def utc_now() -> str:

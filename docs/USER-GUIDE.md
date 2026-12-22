@@ -10,6 +10,8 @@ Quill Weather for BT Speak is a native BT Code application for:
 - reading hourly and daily forecasts;
 - reviewing active National Weather Service alerts in supported U.S. locations;
 - reviewing Environment and Climate Change Canada alerts in supported Canadian locations;
+- browsing active alerts by U.S. region/state, Canada, Norway, MeteoAlarm country, or searched
+  location;
 - hearing a distinct cue and spoken alert for a newly encountered alert while the app is open;
 - choosing units and forecast lengths;
 - comparing past dates, same dates across years, and date ranges;
@@ -42,6 +44,7 @@ The main menu contains:
 - Provider Status
 
 Press Enter or Dot 8 to activate the selected row. Press Z-Chord or Escape to leave the current menu level.
+Press H-Chord anywhere in Quill Weather for detailed help about the app and its navigation.
 
 ## What's New and Release Notes
 
@@ -54,7 +57,7 @@ review the current or historical release notes.
 
 1. Choose Locations.
 2. Choose Add Location.
-3. Type a city, place, or postal code.
+3. Type a city, place, postal code, or latitude and longitude.
 4. Choose from the returned locations.
 5. The first saved place becomes the default automatically. Adding later places does not
    change the current default.
@@ -73,6 +76,11 @@ using it as the default.
 Choose All Locations to open a menu with Read All Summaries and one action for each saved
 location. Read All Summaries preserves the combined report. Choose a location to read its
 full weather summary directly; the selected location is not made the default.
+
+In the All Locations menu, dots 3-5-6-Chord selects the next entry and dots 2-3-6-Chord
+selects the previous entry. The list wraps at either end. Press Enter or Dot 8 to open the
+selected summary or location. H-Chord opens Quill Weather help from the menu and from report
+viewers; the weather output itself is plain text, not spoken Markdown.
 
 ## Current Weather
 
@@ -118,6 +126,23 @@ Select an alert and press Enter to read:
 - source.
 
 The source's authoritative wording is preserved.
+
+## Browse Alerts
+
+Choose Browse Alerts for on-demand regional results:
+
+- all U.S. NWS regions or a selected U.S. state/territory;
+- Canada through Environment and Climate Change Canada;
+- Norway through MET Norway;
+- a country-wide MeteoAlarm feed;
+- a searched location, using the available point provider or country feed.
+
+Browser filters for severity, hazard, and text are independent from saved alert-watch
+settings. Select a result to open provider details where available. The result identifies
+its provider, coverage, status, and checked time. Cached Norway and MeteoAlarm results are
+labeled stale if refresh fails. MeteoAlarm alerts cover the selected country, may be delayed,
+and include the provider's disclaimer and national issuer attribution; they are not
+location-specific.
 
 ## Alert sound and announcement
 
@@ -205,6 +230,9 @@ The Locations menu lets you:
 - see which location is default.
 
 Deletion requires confirmation and defaults to No.
+
+With a saved place selected in Locations, dots 3-5-6-Chord moves it down one position and
+dots 2-3-6-Chord moves it up. Reordering does not change the default location.
 
 ## Settings
 

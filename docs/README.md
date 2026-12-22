@@ -1,12 +1,12 @@
 # Quill Weather for BT Speak Documentation
 
-Quill Weather for BT Speak 0.2 is a native **BT UI** application inspired by Quill Weather's portable domain and provider architecture. It is not a renamed Quill Windows build and it does not claim feature parity with Quill Weather 3.x.
+Quill Weather for BT Speak 1.0 is a native **BT UI** application inspired by Quill Weather's portable domain and provider architecture. It is not a renamed Quill Windows build and does not reproduce Quill's Windows-only services.
 
-Version 0.1 was accepted and published in the BT Code Store. Version 0.2 adds location
-browsing, stable default-location behavior, and version-aware release notes. It is prepared
-for device testing; 0.2 has not yet been submitted. The app bundles the existing Quill
-Weather alert cue as a WAV and implements
-forecast, U.S./Canadian alerts, history, around-me, pollen, marine, and storm-awareness
+Version 1.0 adds regional alert browsing for NWS, ECCC, MET Norway, and MeteoAlarm; separate
+alert-browser filters and detail views; compact reports across supported weather surfaces;
+direct coordinate search; and saved-location reordering. Device testing and Code Store
+verification are not complete or claimed here. The app bundles an existing alert cue as a
+WAV and implements forecast, history, nearby conditions, pollen, marine, and storm-awareness
 surfaces through native BTSpeak controls. No `C:\QUILL` code is changed or imported at
 runtime.
 
@@ -26,8 +26,9 @@ runtime.
 
 ## Quick product statement
 
-Use Quill Weather for BT Speak to find and browse saved locations, read current and historical
-weather, review covered U.S./Canadian alerts, compare nearby and storm conditions, and use
+Use Quill Weather for BT Speak to find, browse, and reorder saved locations, read current and
+historical weather, review covered U.S., Canadian, Norwegian, and MeteoAlarm alerts, compare
+nearby and storm conditions, and use
 speech and Braille through the normal BTSpeak UI. New alerts encountered while the app is
 open can play the Quill cue and interrupt with a concise spoken alert. Test Alert exercises
 the complete in-app alert path without making a network request. Each app version's "What's

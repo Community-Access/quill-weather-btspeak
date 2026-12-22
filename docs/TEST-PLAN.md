@@ -9,12 +9,16 @@ simulator tests from the Windows development source:
 C:\bt\.venv-btspeak\Scripts\pytest.exe C:\bt\btspeak-weather
 C:\bt\.venv-btspeak\Scripts\btsim.exe test C:\bt\btspeak-weather `
   --scenario C:\bt\btspeak-weather\scenario.json
-$profile = Join-Path $env:TEMP ("quill-weather-v02-" + [guid]::NewGuid())
+$profile = Join-Path $env:TEMP ("quill-weather-v10-" + [guid]::NewGuid())
 C:\bt\.venv-btspeak\Scripts\btsim.exe test C:\bt\btspeak-weather `
   --scenario C:\bt\btspeak-weather\scenario.json --profile-dir $profile
 C:\bt\.venv-btspeak\Scripts\btsim.exe test C:\bt\btspeak-weather `
   --scenario C:\bt\btspeak-weather\scenario-returning-launch.json --profile-dir $profile
 ```
+
+The Windows simulator is not a sandbox and runs with the Windows user's permissions.
+Passing simulator checks does not verify BT Speak sandboxing, Code Store acceptance, or
+physical-device behavior.
 
 Covered:
 
@@ -36,19 +40,25 @@ Covered:
 - around-me movement geometry and speech text;
 - pollen/marine parsing;
 - ECCC GeoJSON containment and severity;
+- regional NWS/ECCC/MET Norway/MeteoAlarm browsing, feed caching, and stale labels;
+- coordinate input bounds, saved-location reordering, and default-ID preservation;
+- compact forecast, history, alert, and extra-weather reports;
+- independent alert-browser severity, hazard, and text filters;
+- CAP detail parsing, provider attribution, and unsafe-XML rejection;
 - SPC outlook geometry and NWS product cleanup;
 - muted alert-event filtering.
 
 ## On-device core smoke
 
-The deployed project:
+When a 1.0 source copy is installed for device testing, use this project path:
 
 ```text
 /home/pi/BTSpeak/bt-code/Projects/quill-weather
 ```
 
-For a manual provider smoke test on the device, open the current project and exercise each
-surface. A development copy that retains `tests/` can additionally run:
+This path is a test target, not evidence that the current source is deployed. For a manual
+provider smoke test on the device, open the installed project and exercise each surface. A
+development copy that retains `tests/` can additionally run:
 
 ```text
 cd /home/pi/BTSpeak/bt-code/Projects/quill-weather
@@ -200,34 +210,21 @@ When repeat count is greater than one, the repeated file must contain identical 
 - a history or storm result with no source attribution;
 - a GPS claim for BTSpeak public-IP geolocation.
 
-## Historical 0.1 verification status
+## Version 1.0 release status
 
-Completed:
-
-- 19 local pytest tests passed;
-- full `btsim` menu/view/form scenario passed;
-- live BTSpeak probes succeeded for forecast, U.S. and Canadian alerts, Weather Around Me,
-  NWS station text, AFD/HWO handling, SPC, NHC, pollen, marine, and historical data;
-- final wheel layout, forbidden-file, privilege, and dependency gates passed on the device;
-- the packaged managed-background request and all Weather docs were found in the wheel;
-- tests, simulator profiles, and private JSON data were absent from the wheel.
-
-Those checks preceded the 0.1 Code Store acceptance. Physical UI checks were performed as
-part of its release process.
-
-## 0.2 verification status
-
-Windows unit tests and simulator scenarios are run from the development source. The fresh
-profile scenario verifies the upgrade notice and release-note navigation; the returning
-launch scenario reuses that profile to verify that the notice is not repeated. Physical
-BT Speak testing and the device-side Code Store checks remain pending.
-
-The current 0.2 checks passed: 22 pytest tests, `btsim check`, the fresh-profile scenario,
-the returning-launch scenario, and a Windows wheel build with application and documentation
-contents verified. These checks do not replace physical BT Speak or BT Code submission
-validation.
+- verify dots 3-5-6 and dots 2-3-6 move through All Locations entries in both directions;
+- the simulator scenario sends the corresponding Braille characters because its keyboard
+  shim does not synthesize arbitrary chords;
+- verify Enter opens the selected summary or saved location without changing the default;
+- verify H-Chord opens Quill Weather help in menus, forms, and report viewers;
+- H-Chord behavior in a report viewer requires physical-device verification; the simulator
+  viewer does not implement app-specific help arguments;
+- verify report content remains plain text and does not expose Markdown markers;
 
 - complete the full physical BT Speak keyboard/speech/Braille/audio walkthrough;
 - verify every rich feature in its real menu context;
 - review unusual network or coverage responses encountered at the tester's location;
 - confirm and upload from BT Code on the device.
+
+The current 1.0 source is not represented as deployed, device-tested, or submitted. Record
+results here only after running the checks for this exact version.

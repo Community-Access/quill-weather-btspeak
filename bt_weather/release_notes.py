@@ -1,16 +1,33 @@
 from __future__ import annotations
 
 RELEASE_NOTES: dict[str, tuple[str, ...]] = {
+    "1.0": (
+        "Browse active alerts by U.S. region or state, across Canada, in Norway, by MeteoAlarm country, or for a searched place.",
+        "Filter alert-browser results independently by severity, hazard, and text; open provider details and review source, coverage, status, and checked time.",
+        "Norway and MeteoAlarm feeds are cached with explicit stale-data labeling. MeteoAlarm results are country-wide, may be delayed, and retain the provider's official disclaimer and issuer attribution.",
+        "Enter latitude and longitude directly for place search. When coordinates have no country result, choose the alert provider and coverage explicitly.",
+        "Move saved locations one position at a time without changing which location is the default.",
+        "Choose compact reports for current, hourly, daily, historical, alert, and additional-weather results.",
+    ),
     "0.2": (
-        "All Locations now opens a menu for reading all summaries or jumping directly to a saved city.",
-        "Adding another city no longer changes the default location; the first saved city remains the default until you choose another.",
+        "All Locations offers Read All Summaries and a direct entry for each saved city.",
+        "Dots 3-5-6-Chord moves to the next entry; dots 2-3-6-Chord moves to the previous entry. Enter or Dot 8 opens it.",
+        "Opening an individual location report does not change the default location.",
+        "Adding another city preserves the existing default until you explicitly select another; the save result explains what changed.",
+        "H-Chord opens detailed Quill Weather help in menus, forms, and report viewers. Weather reports remain plain text.",
         "What's New appears once after each app-version change. Release Notes keeps earlier versions available.",
     ),
     "0.1": (
-        "Initial native BT Speak weather app with saved locations, current conditions, and forecasts.",
-        "Includes U.S. and Canadian alerts, history, Weather Around Me, pollen, marine, and storm outlooks.",
-        "Provides native speech and Braille UI, source and freshness reporting, alert sound, and local help.",
-        "Runs as a foreground BT Code project; it does not check alerts while closed or start at boot.",
+        "Native BT Speak menus, forms, and report viewers with speech, optional Braille, and local help.",
+        "Search and save locations, choose a default, read a combined All Locations report, and get current, hourly, and daily weather.",
+        "Weather reports include available feels-like, humidity, wind, gust, cloud, pressure, UV, sun, moon, air-quality, and local-time details.",
+        "Use public-network geolocation for a suggested location; it is not GPS.",
+        "Read U.S. National Weather Service and Canadian Environment and Climate Change Canada alerts for supported areas, including official alert details.",
+        "Distinguish no alerts, unsupported coverage, unavailable providers, and stale results; inspect provider and freshness status.",
+        "Configure units, forecast lengths, alert severity, muted alert names, optional details, report style, and alert sound.",
+        "Hear the bundled alert cue and announcement for newly encountered alerts, avoid repeat alerts on refresh, and test the sound and details.",
+        "Review past dates, same dates across years, and date ranges; use Weather Around Me, NWS stations, forecast text, storm outlooks, pollen, marine, and historical comparisons where covered.",
+        "Run as a foreground BT Code project; it does not check alerts while closed or start at boot.",
     ),
 }
 

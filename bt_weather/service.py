@@ -83,6 +83,22 @@ class WeatherService:
         self._save_locations()
         return True
 
+    def move_location(self, identifier: str, delta: int) -> bool:
+        if delta not in {-1, 1}:
+            raise ValueError("A saved location can move one position at a time.")
+        index = next(
+            (position for position, item in enumerate(self.locations) if item.identifier == identifier),
+            None,
+        )
+        if index is None:
+            return False
+        target = index + delta
+        if not 0 <= target < len(self.locations):
+            return False
+        self.locations.insert(target, self.locations.pop(index))
+        self._save_locations()
+        return True
+
     @property
     def seen_release_version(self) -> str:
         return self.store.load_seen_release_version()

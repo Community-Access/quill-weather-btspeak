@@ -2,21 +2,27 @@
 
 ## Scope
 
-This table compares Quill Weather 3.x with the native BT Speak 0.2 project. Windows-only
+This table compares Quill Weather 3.x with the native BT Speak 1.0 project. Windows-only
 surfaces are intentionally replaced or omitted rather than simulated.
 
-| Feature | Quill Weather | BT Speak 0.2 | Notes |
+| Feature | Quill Weather | BT Speak 1.0 | Notes |
 | --- | --- | --- | --- |
 | Current conditions | Yes | Yes | Open-Meteo |
 | Hourly forecast | Yes | Yes | 1-48 hours |
 | Daily/extended forecast | Yes | Yes | 1-10 days |
 | Saved/default locations | Yes | Yes | Private BT project data |
-| Browse saved locations | Yes | Yes | All Locations menu supports direct reports and all summaries |
+| Browse saved locations | Yes | Yes | Direct reports and summaries; next/previous location chords |
+| Contextual app help | Yes | Yes | H-Chord works in menus, forms, and report viewers |
 | Current-location shortcut | Yes | Yes | Public-IP BTSpeak geolocation; no GPS claim |
 | Location search | Yes | Yes | Open-Meteo with simple-query retry |
 | U.S. NWS alerts | Yes | Yes | Point, active-alert, station, and text products |
 | Canada alerts | Yes | Yes | Environment and Climate Change Canada |
-| MET Norway/MeteoAlarm alerts | Yes | No | Candidate later providers |
+| MET Norway/MeteoAlarm alerts | Yes | Yes | Norway feed/point and MeteoAlarm country feeds; MeteoAlarm is explicitly country-wide |
+| Regional alert browsing | Yes | Yes | NWS region/state, ECCC Canada, MET Norway, MeteoAlarm country |
+| Independent alert-browser filters | Yes | Yes | Severity, hazard, and text; separate from watch/announcement filters |
+| Alert provider detail | Yes | Yes | CAP details where available; source, coverage, status, checked time |
+| Direct coordinate search | Yes | Yes | Latitude/longitude input with bounds validation |
+| Saved-location reorder | Yes | Yes | One position at a time; primary/default ID remains unchanged |
 | Alert detail | Yes | Yes | Authoritative text and instructions |
 | Alert sound | Yes | Yes | Exact existing Quill cue |
 | Custom alert sound | Yes | No | Possible later file selection |
@@ -58,11 +64,15 @@ surfaces are intentionally replaced or omitted rather than simulated.
 | Windows tray | Yes | Not applicable | Windows only |
 | Desktop GUI | Yes | Not in scope | Native BT UI is the product |
 
-## What is ready for this release
+## What is implemented for 1.0
 
 - all in-app forecast, alert, history, around-me, and storm-awareness features listed as
   supported above;
 - ECCC alert parsing in addition to U.S. NWS alerts;
+- on-demand regional alert browsing for the configured NWS, ECCC, MET Norway, and
+  MeteoAlarm sources;
+- compact labeled output across current, forecast, history, alerts, and extra-weather views;
+- saved-location reordering and direct coordinate search;
 - native form controls and read-only viewers;
 - exact Quill cue, deduplication, muted terms, severity, and repeat settings;
 - a product-specific, packaged request for managed scheduler and notification APIs;
@@ -74,5 +84,6 @@ surfaces are intentionally replaced or omitted rather than simulated.
 - Quill's Wx controls and visual layout assumptions;
 - direct imports from the Quill Windows application.
 
-The portable model/provider/storage concepts are independently implemented with native BT
-UI concepts and keyless providers.
+This comparison is a feature inventory, not a claim that Quill's Windows-only services or
+background behavior are available on BT Speak. Device testing and Code Store verification
+must be completed separately.

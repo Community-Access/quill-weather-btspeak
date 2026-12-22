@@ -1,25 +1,49 @@
 # Quill Weather for BT Speak Release Notes
 
-## 0.2 — Location browsing and release history
+## 1.0 — Alert browsing and report parity
 
 ### New
 
-- All Locations opens a menu with Read All Summaries and a direct entry for each saved city.
-- Each saved location can be reviewed without changing the current default.
+- Browse alerts by U.S. region or state, Canada, Norway, MeteoAlarm country, or searched
+  location.
+- Filter browser results independently by severity, hazard, and text; open provider details
+  and inspect source, coverage, status, and checked time.
+- Show stale cached Norway and MeteoAlarm feeds distinctly. MeteoAlarm results identify
+  country-wide coverage and retain the provider delay disclaimer and issuer attribution.
+- Search directly by latitude and longitude. If the search result has no country, choose
+  the alert provider and coverage explicitly.
+- Move saved locations up or down without changing the default location.
+- Use compact labeled output for current, hourly, daily, historical, alert, and extra-weather
+  results.
+
+### Distribution status
+
+Version 1.0 is the current local source version. Physical-device testing, GitHub
+synchronization, and Code Store checks/submission remain separate release steps.
+
+## 0.2 — Location navigation and help
+
+### New
+
+- All Locations offers Read All Summaries and a direct entry for each saved city.
+- Dots 3-5-6-Chord moves to the next All Locations entry; dots 2-3-6-Chord moves to the
+  previous entry. Press Enter or Dot 8 to open the selected report.
+- Opening an individual location's report does not change the default location.
+- H-Chord opens detailed Quill Weather help in menus, forms, and report viewers. Weather
+  reports remain plain text.
 - A version-specific "What's New" viewer appears once after the first launch of each version.
 - Release Notes in the main menu provides access to current and historical release notes.
 
 ### Changed
 
-- The first saved location is still made the default automatically. Adding later locations
-  now leaves the existing default unchanged.
-- Saving a location reports whether it became the default.
+- Adding a location after the first saved location preserves the current default. The first
+  saved location remains the default until the user explicitly selects another.
+- The save result explains whether the location became the default.
 
-### Distribution status
+### Historical distribution note
 
-Version 0.1 was accepted and published in the BT Code Store. Version 0.2 is prepared for
-device testing, but has not yet been verified on a physical BT Speak or submitted to the
-Code Store.
+This entry records the 0.2 feature set. It does not verify a current device deployment or
+Code Store submission.
 
 ## 0.1 — Initial Native BT UI Release
 
@@ -27,34 +51,32 @@ Code Store.
 
 - Native BT Code project with a `main.py` entry point.
 - Dynamic main menu designed for Braille and QWERTY operation.
-- Open-Meteo location search, current conditions, hourly forecast, and extended daily
-  forecast.
-- NWS alerts, station readings, Area Forecast Discussion, and Hazardous Weather Outlook for
-  supported U.S. locations.
-- Environment and Climate Change Canada alerts.
-- Alert list with authoritative details.
-- Saved/default locations.
-- Atomic app-private JSON state.
-- Current, stale, unavailable, and unsupported provider states.
-- Celsius/Fahrenheit and multiple wind units.
-- Hourly/day forecast length settings.
-- Minimum alert severity filtering.
-- Muted alert-event terms.
-- The existing Quill Weather alert sound, bundled as WAV under its MIT notice.
-- Configurable alert cue repetitions.
-- Test Alert action with sound, speech/Braille request, and full test details.
-- Persisted alert IDs so a repeated refresh does not replay the same cue.
-- Local project help.
-- Deterministic simulator fixtures and scenarios.
-- Live on-device provider smoke test.
-- Air quality, UV, sunrise/sunset, moon, and local-time data.
-- Public-IP current-location lookup through BTSpeak geolocation.
-- All Locations reporting.
-- Past-day, same-date, and date-range historical weather.
-- Weather Around Me, pollen, marine conditions, SPC severe outlook, NHC storms, and the
-  warmer/colder-than-usual comparison.
-- Packaged platform request for a managed scheduler and accessible notification service.
-- Explicit Provider Status wording when closed-project monitoring is unavailable.
+- Native BT Speak menus, choices, forms, and report viewers with speech, optional Braille,
+  and local project help.
+- Open-Meteo place search and saved/default locations, including a combined All Locations
+  report.
+- Current conditions, hourly forecasts, and daily forecasts with temperature, feels-like
+  values, humidity, wind, gusts, cloud cover, pressure, UV, sunrise/sunset, moon phase,
+  air-quality, and local-time data when available.
+- Public-network-location lookup through BTSpeak geolocation; this is not GPS.
+- U.S. National Weather Service alerts and Canadian Environment and Climate Change Canada
+  alerts for supported locations.
+- An active-alert list and authoritative alert details, including area, severity, urgency,
+  description, instructions, issue time, and expiry time.
+- Clear no-alert, unsupported, unavailable, and stale-result states, plus provider/source
+  status and checked time.
+- Settings for temperature and wind units, forecast lengths, minimum alert severity,
+  muted alert names, sound, sound repetitions, report style, and optional weather details.
+- A bundled 0.9-second Quill Weather alert sound, configurable repetitions, persisted alert
+  IDs to avoid repeat announcements on refresh, and Test Alert with sound and full details.
+- Historical reports for a past date, the same date across years, and a bounded date range.
+- Weather Around Me, NWS station readings, Forecast Discussion, Hazardous Weather Outlook,
+  severe-storm and tropical-storm outlooks, pollen and marine conditions where covered,
+  and warmer-or-colder-than-usual comparisons.
+- App-private settings and weather state, and explicit status wording that alerts are not
+  checked while the project is closed.
+- A packaged request for a managed scheduler and accessible notification service; 0.1
+  does not install a background service.
 
 ### Not yet included
 
@@ -63,7 +85,7 @@ Code Store.
 - system notifications or toasts;
 - system tray;
 - background alert service;
-- MET Norway and MeteoAlarm alert providers;
+- regional alert browsing beyond NWS and ECCC point alerts;
 - in-app periodic monitoring while the project remains open;
 - import/export UI for settings;
 - NOAA Weather Radio playback;

@@ -4,8 +4,10 @@ from pathlib import Path
 
 from BTSpeak import host, script
 
+from bt_weather.alert_browser import AlertBrowser
 from bt_weather.extras import KeylessExtrasProvider
 from bt_weather.fixtures import (
+    FixtureAlertBrowser,
     FixtureExtrasProvider,
     FixtureHistoryProvider,
     FixtureWeatherProvider,
@@ -24,6 +26,7 @@ def run(*, fixtures: bool = False) -> None:
     provider = FixtureWeatherProvider() if fixtures else OpenMeteoNwsProvider()
     history_provider = FixtureHistoryProvider() if fixtures else None
     extras_provider = FixtureExtrasProvider() if fixtures else KeylessExtrasProvider()
+    alert_browser_provider = FixtureAlertBrowser() if fixtures else AlertBrowser(data_dir)
     service = WeatherService(store, provider, history_provider=history_provider)
     if fixtures and service.primary is None:
         service.add_location(
@@ -36,4 +39,9 @@ def run(*, fixtures: bool = False) -> None:
                 timezone="America/Phoenix",
             )
         )
-    WeatherUI(service, log, extras_provider).run(Path(__file__).resolve().parent.parent / "help")
+    WeatherUI(
+        service,
+        log,
+        extras_provider,
+        alert_browser_provider,
+    ).run(Path(__file__).resolve().parent.parent / "help")

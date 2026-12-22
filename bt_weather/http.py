@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-USER_AGENT = "QuillWeatherBTSpeak/0.2"
+USER_AGENT = "QuillWeatherBTSpeak/1.0 (+https://github.com/Community-Access/quill-weather-btspeak)"
 
 
 class HttpError(RuntimeError):
@@ -22,20 +22,26 @@ class HttpError(RuntimeError):
         self.temporary = temporary
 
 
-def get_json(url: str, *, timeout: float = 12) -> Any:
+def get_bytes(
+    url: str,
+    *,
+    accept: str = "application/octet-stream",
+    timeout: float = 12,
+    max_bytes: int = 2_000_000,
+) -> bytes:
     request = urllib.request.Request(
         url,
         headers={
             "User-Agent": USER_AGENT,
-            "Accept": "application/geo+json, application/json",
+            "Accept": accept,
         },
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            data = response.read(2_000_001)
-            if len(data) > 2_000_000:
+            data = response.read(max_bytes + 1)
+            if len(data) > max_bytes:
                 raise HttpError("The provider response is too large.", temporary=False)
-            return json.loads(data.decode("utf-8"))
+            return data
     except urllib.error.HTTPError as error:
         permanent = 400 <= error.code < 500 and error.code != 429
         raise HttpError(
@@ -47,6 +53,16 @@ def get_json(url: str, *, timeout: float = 12) -> Any:
         raise HttpError("The provider could not be reached.") from error
     except TimeoutError as error:
         raise HttpError("The provider timed out.") from error
+
+
+def get_json(url: str, *, timeout: float = 12) -> Any:
+    data = get_bytes(
+        url,
+        accept="application/geo+json, application/json",
+        timeout=timeout,
+    )
+    try:
+        return json.loads(data.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as error:
         raise HttpError("The provider returned invalid data.", temporary=False) from error
 

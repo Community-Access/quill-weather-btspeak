@@ -16,6 +16,29 @@ Quill Weather for BT Speak uses option 2: the native BT UI model. It does not dr
 - M-Chord or F10: app menu where provided
 - H-Chord: context help
 
+### All Locations
+
+- Dots 3-5-6-Chord: select the next summary or saved location
+- Dots 2-3-6-Chord: select the previous summary or saved location
+- Enter or Dot 8: open the selected report
+- The list wraps at either end; H-Chord opens app-specific help in the menu and report viewers.
+
+### Saved-location order
+
+- In Locations, select a saved location before using a reorder chord.
+- Dots 3-5-6-Chord moves that location down; dots 2-3-6-Chord moves it up.
+- The app keeps the selected item focused after moving it and does not change the default.
+- At either end, the app reports that the location cannot move farther.
+
+### Alert browsing
+
+- Browse Alerts names the data source and geographic coverage before presenting results.
+- Severity, hazard, and text filters are separate controls and do not overwrite alert-watch
+  settings.
+- A provider failure is not presented as an empty alert list. Stale cached feeds are labeled.
+- MeteoAlarm results state that coverage is country-wide and preserve issuer attribution and
+  its delay disclaimer.
+
 ### Main shortcuts
 
 - C: Current Weather

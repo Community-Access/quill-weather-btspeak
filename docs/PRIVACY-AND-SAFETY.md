@@ -16,6 +16,8 @@ Files can include:
 - provider status;
 - notified alert IDs;
 - the last-seen app version for the one-time "What's New" notice;
+- parsed Norway and MeteoAlarm alert-feed entries, cache timestamps, and fetched CAP alert
+  details;
 - generated repeat-count variants of the bundled alert WAV, when the user selects more than one repetition.
 
 This is BT Code private app data. Other Code Store projects should not see it.
@@ -30,9 +32,14 @@ The app contacts:
 - National Weather Service point, alert, station, product, SPC, and NHC services for covered
   U.S. areas;
 - Environment and Climate Change Canada alerts for covered Canadian areas;
+- MET Norway alert feeds and point alerts for Norway;
+- EUMETNET MeteoAlarm country feeds for the countries listed in Browse Alerts;
 - BTSpeak geolocation for the public-IP current-location action.
 
-Location coordinates are sent to these providers to request weather and alerts.
+The place name or postal/address query is sent to Open-Meteo geocoding. Location coordinates
+are sent to weather and point-alert providers to request local data. The selected country
+code is used in the MeteoAlarm feed URL. The alert browser caches provider results and
+checked times in private app data; fetched CAP detail XML may contain official alert text.
 
 No account, OAuth credential, email address, or user password is required for these providers.
 Current Location is based on the public network address, is not GPS, and should be reviewed
@@ -40,6 +47,13 @@ before saving it.
 
 `weather-release-state.json` records only the last-seen version number. It does not contain
 location or provider data.
+
+The current BT Code sandbox gives the project access to its own project folder, private
+app-data folder, and network. This app stores durable state only under
+`host.app_data_path("quill-weather-btspeak")`; it does not read user files or dotfiles,
+write system paths, install dependencies at runtime, ask for administrator rights, or start
+a systemd/background service. The BT Code sandbox is the device boundary; `btsim` runs as
+the Windows user and is not a security sandbox.
 
 ## Logs
 

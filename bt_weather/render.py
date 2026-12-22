@@ -68,6 +68,8 @@ def current_report_lines(
     report: WeatherReport,
     settings: WeatherSettings,
 ) -> list[str]:
+    if settings.report_style == "compact":
+        return _compact_current_report_lines(report, settings)
     lines = [
         f"Weather for {report.location.label}",
         "",
@@ -143,18 +145,26 @@ def current_report_lines(
     return lines
 
 
-def alert_summary_lines(report: WeatherReport) -> list[str]:
+def alert_summary_lines(
+    report: WeatherReport,
+    *,
+    compact: bool = False,
+) -> list[str]:
     evidence = report.alert_evidence
     if evidence.status == AlertStatus.UNSUPPORTED:
-        return ["Weather alerts are not supported for this location by the configured source."]
+        return [
+            "Alert status: unsupported"
+            if compact
+            else "Weather alerts are not supported for this location by the configured source."
+        ]
     if evidence.status == AlertStatus.UNAVAILABLE:
         return [
-            "Weather alerts could not be checked.",
-            evidence.note or "The alert source did not respond.",
+            "Alert status: unavailable" if compact else "Weather alerts could not be checked.",
+            evidence.note or ("Alert source did not respond." if not compact else "Source did not respond."),
         ]
     if evidence.status == AlertStatus.STALE:
         return [
-            "Weather alerts are from a stale result.",
+            "Alert status: stale" if compact else "Weather alerts are from a stale result.",
             evidence.note or "The alert source could not be refreshed.",
             *[
                 f"{alert.event}: {alert.headline}"
@@ -162,9 +172,13 @@ def alert_summary_lines(report: WeatherReport) -> list[str]:
             ],
         ]
     if not report.alerts:
-        return ["No active weather alerts."]
+        return ["Active alerts: none" if compact else "No active weather alerts."]
     return [
-        f"{len(report.alerts)} active weather alert{'s' if len(report.alerts) != 1 else ''}.",
+        (
+            f"Active alerts: {len(report.alerts)}"
+            if compact
+            else f"{len(report.alerts)} active weather alert{'s' if len(report.alerts) != 1 else ''}."
+        ),
         *[
             f"{alert.event}: {alert.headline}"
             for alert in report.alerts
@@ -180,6 +194,33 @@ def daily_lines(report: WeatherReport, settings: WeatherSettings) -> list[str]:
     for day in days:
         high = temperature(day.high_f, settings.temperature_unit)
         low = temperature(day.low_f, settings.temperature_unit)
+        if settings.report_style == "compact":
+            lines.extend(
+                [
+                    day.date,
+                    f"Condition: {day.condition or 'unavailable'}",
+                    f"High: {high}",
+                    f"Low: {low}",
+                ]
+            )
+            if day.precipitation_percent is not None:
+                lines.append(
+                    f"Precipitation chance: {round(day.precipitation_percent):.0f} percent"
+                )
+            if settings.show_uv_index and day.uv_index is not None:
+                lines.append(f"UV index: {day.uv_index:g}")
+            if settings.show_sun_times and (day.sunrise or day.sunset):
+                lines.extend(
+                    [
+                        f"Sunrise: {friendly_time(day.sunrise) if day.sunrise else 'unavailable'}",
+                        f"Sunset: {friendly_time(day.sunset) if day.sunset else 'unavailable'}",
+                    ]
+                )
+            if settings.show_moon:
+                moon = moon_phrase(day.date)
+                if moon:
+                    lines.append(moon.removesuffix("."))
+            continue
         details: list[str] = [f"{day.date}: {day.condition}.", f"High {high}, low {low}."]
         if day.precipitation_percent is not None:
             details.append(
@@ -196,10 +237,7 @@ def daily_lines(report: WeatherReport, settings: WeatherSettings) -> list[str]:
             )
         if settings.show_moon:
             details.append(moon_phrase(day.date))
-        if settings.report_style == "compact":
-            lines.extend(details)
-        else:
-            lines.append(" ".join(details))
+        lines.append(" ".join(details))
     return lines
 
 
@@ -209,6 +247,19 @@ def hourly_lines(report: WeatherReport, settings: WeatherSettings) -> list[str]:
         return ["The hourly forecast is not available."]
     lines = ["Hourly forecast"]
     for hour in hours:
+        if settings.report_style == "compact":
+            lines.extend(
+                [
+                    friendly_time(hour.starts_at),
+                    f"Temperature: {temperature(hour.temperature_f, settings.temperature_unit)}",
+                    f"Condition: {hour.condition or 'unavailable'}",
+                ]
+            )
+            if hour.precipitation_percent is not None:
+                lines.append(
+                    f"Precipitation chance: {round(hour.precipitation_percent):.0f} percent"
+                )
+            continue
         lines.append(
             f"{friendly_time(hour.starts_at)}: "
             f"{temperature(hour.temperature_f, settings.temperature_unit)}, "
@@ -222,7 +273,10 @@ def hourly_lines(report: WeatherReport, settings: WeatherSettings) -> list[str]:
     return lines
 
 
-def alert_detail_lines(alert: WeatherAlert) -> list[str]:
+def alert_detail_lines(
+    alert: WeatherAlert,
+    report_style: str = "sentences",
+) -> list[str]:
     lines = [
         alert.event,
         alert.headline,
@@ -230,7 +284,18 @@ def alert_detail_lines(alert: WeatherAlert) -> list[str]:
     if alert.area:
         lines.append(f"Area: {alert.area}")
     if alert.severity or alert.urgency:
-        lines.append(f"Severity: {alert.severity or 'unknown'}. Urgency: {alert.urgency or 'unknown'}.")
+        if report_style == "compact":
+            lines.extend(
+                [
+                    f"Severity: {alert.severity or 'unknown'}",
+                    f"Urgency: {alert.urgency or 'unknown'}",
+                ]
+            )
+        else:
+            lines.append(
+                f"Severity: {alert.severity or 'unknown'}. "
+                f"Urgency: {alert.urgency or 'unknown'}."
+            )
     if alert.description:
         lines.extend(["", "Description", alert.description])
     if alert.instruction:
@@ -241,6 +306,82 @@ def alert_detail_lines(alert: WeatherAlert) -> list[str]:
         lines.append(f"Expires: {friendly_time(alert.expires)}")
     if alert.source:
         lines.append(f"Source: {alert.source}")
+    return lines
+
+
+def _compact_current_report_lines(
+    report: WeatherReport,
+    settings: WeatherSettings,
+) -> list[str]:
+    lines = [
+        f"Weather: {report.location.label}",
+        "",
+        *alert_summary_lines(report, compact=True),
+        "",
+        "Current conditions",
+    ]
+    if settings.show_local_time:
+        local = local_time_phrase(report.location.timezone)
+        if local:
+            lines.append(local.removesuffix("."))
+    current = report.current
+    if current is None:
+        lines.append("Observation: unavailable")
+    else:
+        lines.append(
+            f"Temperature: {temperature(current.temperature_f, settings.temperature_unit)}"
+        )
+        if current.condition:
+            lines.append(f"Condition: {current.condition}")
+        if current.feels_like_f is not None and (
+            current.temperature_f is None
+            or round(current.feels_like_f) != round(current.temperature_f)
+        ):
+            lines.append(
+                f"Feels like: {temperature(current.feels_like_f, settings.temperature_unit)}"
+            )
+        if current.humidity_percent is not None:
+            lines.append(f"Humidity: {round(current.humidity_percent):.0f} percent")
+        lines.append(
+            "Wind: "
+            + wind(
+                current.wind_speed_mph,
+                current.wind_direction_degrees,
+                settings.wind_unit,
+            )
+        )
+        if current.wind_gust_mph is not None:
+            gust = wind(current.wind_gust_mph, None, settings.wind_unit).removeprefix("at ")
+            lines.append(f"Gust: {gust}")
+        if current.cloud_cover_percent is not None:
+            lines.append(f"Cloud cover: {round(current.cloud_cover_percent):.0f} percent")
+        if current.pressure_inhg is not None:
+            lines.append(f"Pressure: {current.pressure_inhg:.2f} inches of mercury")
+    if settings.show_air_quality and report.air_quality is not None:
+        air = report.air_quality
+        if air.us_aqi is not None:
+            value = str(air.us_aqi)
+            if air.category:
+                value += f", {air.category.lower()}"
+            lines.append(f"Air quality index: {value}")
+        if air.pm2_5 is not None:
+            lines.append(f"PM2.5: {air.pm2_5:g} micrograms per cubic metre")
+    if report.daily:
+        today = report.daily[0]
+        if settings.show_uv_index and today.uv_index is not None:
+            lines.append(f"UV index: {round(today.uv_index)}")
+        if settings.show_sun_times and (today.sunrise or today.sunset):
+            lines.append(
+                f"Sunrise: {friendly_time(today.sunrise) if today.sunrise else 'unavailable'}"
+            )
+            lines.append(
+                f"Sunset: {friendly_time(today.sunset) if today.sunset else 'unavailable'}"
+            )
+        if settings.show_moon:
+            moon = moon_phrase(today.date)
+            if moon:
+                lines.append(moon.removesuffix("."))
+    lines.extend(["", *daily_lines(report, settings), "", *source_lines(report)])
     return lines
 
 

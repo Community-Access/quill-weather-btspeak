@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tempfile
 import wave
 from datetime import date
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from bt_weather import __version__, date_query
+from bt_weather.alert_browser import AlertBrowser, filtered_alerts
 from bt_weather.alert_sound import ensure_sound
 from bt_weather.alert_sources import parse_canadian_alerts
 from bt_weather.extras import (
@@ -25,6 +27,7 @@ from bt_weather.http import HttpError
 from bt_weather.models import (
     AlertStatus,
     ReportStatus,
+    WeatherAlert,
     WeatherLocation,
 )
 from bt_weather.providers import (
@@ -37,6 +40,7 @@ from bt_weather.release_notes import RELEASE_NOTES, release_note_lines
 from bt_weather.render import (
     alert_summary_lines,
     current_report_lines,
+    hourly_lines,
     source_lines,
 )
 from bt_weather.service import WeatherService
@@ -122,16 +126,25 @@ def test_seen_release_version_is_persisted_separately() -> None:
         store = WeatherStore(Path(temporary))
         assert store.load_seen_release_version() == ""
 
-        store.save_seen_release_version("0.2")
+        store.save_seen_release_version(__version__)
 
         restored = WeatherStore(Path(temporary))
-        assert restored.load_seen_release_version() == "0.2"
+        assert restored.load_seen_release_version() == __version__
         assert restored.settings_path.exists() is False
 
 
 def test_current_version_is_in_the_release_history() -> None:
     assert __version__ in RELEASE_NOTES
     assert release_note_lines("0.1")[0] == "Quill Weather 0.1"
+    initial_notes = "\n".join(release_note_lines("0.1")).casefold()
+    previous_notes = "\n".join(release_note_lines("0.2")).casefold()
+    current_notes = "\n".join(release_note_lines(__version__)).casefold()
+    assert "combined all locations report" in initial_notes
+    assert "dots 3-5-6" not in initial_notes
+    assert "dots 3-5-6" in previous_notes
+    assert "browse active alerts" in current_notes
+    assert "choose compact reports" in current_notes
+    assert "without changing which location is the default" in current_notes
 
 
 def test_provider_failure_uses_explicit_stale_cache() -> None:
@@ -417,6 +430,266 @@ def test_spc_outlook_and_nws_text_cleanup() -> None:
     )
     assert "&&" not in cleaned
     assert "Discussion." in cleaned
+
+
+def test_coordinate_search_accepts_valid_latitude_and_longitude() -> None:
+    result = OpenMeteoNwsProvider().search_locations("32.22, -110.97")
+
+    assert result.error == ""
+    assert len(result.locations) == 1
+    assert result.locations[0].latitude == pytest.approx(32.22)
+    assert result.locations[0].longitude == pytest.approx(-110.97)
+
+    invalid = OpenMeteoNwsProvider().search_locations("92, 0")
+    assert "within the world" in invalid.error
+
+
+def test_saved_location_reordering_preserves_primary_and_persists() -> None:
+    second = WeatherLocation("second", "Phoenix", 33.4, -112.0)
+    third = WeatherLocation("third", "Denver", 39.7, -104.9)
+    with tempfile.TemporaryDirectory() as temporary:
+        store = WeatherStore(Path(temporary))
+        service = WeatherService(store, FixtureWeatherProvider())
+        first = service.add_location(LOCATION)
+        saved_second = service.add_location(second)
+        service.add_location(third)
+        service.set_primary(saved_second.identifier)
+
+        assert service.move_location(saved_second.identifier, 1)
+        assert [item.identifier for item in service.locations] == [
+            first.identifier,
+            "loc-3",
+            saved_second.identifier,
+        ]
+        assert service.primary_id == saved_second.identifier
+        assert not service.move_location(saved_second.identifier, 1)
+
+        restored = WeatherService(store, FixtureWeatherProvider())
+        assert [item.identifier for item in restored.locations] == [
+            first.identifier,
+            "loc-3",
+            saved_second.identifier,
+        ]
+        assert restored.primary_id == saved_second.identifier
+
+
+def test_compact_current_and_hourly_reports_use_short_labeled_lines() -> None:
+    settings = WeatherSettings(report_style="compact")
+    report = FixtureWeatherProvider().refresh(LOCATION)
+
+    current = current_report_lines(report, settings)
+    hourly = hourly_lines(report, settings)
+
+    assert "Temperature: 76 degrees Fahrenheit" in current
+    assert "Humidity: 32 percent" in current
+    assert "Right now it is 76 degrees Fahrenheit and partly cloudy." not in current
+    assert "Temperature: 78 degrees Fahrenheit" in hourly
+    assert "Precipitation chance: 15 percent" in hourly
+    assert not any(line.endswith("partly cloudy.") for line in hourly)
+
+
+def test_compact_history_uses_one_labeled_value_per_line() -> None:
+    provider = FixtureHistoryProvider()
+    day = provider.past_day(LOCATION, date(2025, 12, 10))
+    same = provider.same_date(
+        LOCATION,
+        12,
+        10,
+        5,
+        today=date(2026, 12, 10),
+    )
+
+    day_lines = past_day_lines(day, "Tucson", "F", report_style="compact")
+    same_lines = same_date_lines(same, 12, 10, "F", "compact")
+
+    assert "High: 79 degrees Fahrenheit" in day_lines
+    assert "Low: 54 degrees Fahrenheit" in day_lines
+    assert any(line.startswith("Temperature: ") for line in day_lines)
+    assert "Years with data: 5" in same_lines
+    assert any(line.startswith("Average high: ") for line in same_lines)
+
+
+def test_nws_alert_browser_follows_only_same_host_pages(monkeypatch, tmp_path) -> None:
+    calls = []
+
+    def get_json(url):
+        calls.append(url)
+        if "cursor=next" in url:
+            return {"features": []}
+        return {
+            "features": [
+                {
+                    "id": "https://api.weather.gov/alerts/a",
+                    "properties": {
+                        "event": "Flood Warning",
+                        "severity": "Severe",
+                        "headline": "Flooding expected.",
+                        "instruction": "Move to higher ground.",
+                        "areaDesc": "Pima County",
+                        "expires": "2999-01-01T00:00:00Z",
+                    },
+                }
+            ],
+            "pagination": {
+                "next": "https://example.org/alerts?cursor=next",
+            },
+        }
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_json", get_json)
+    result = AlertBrowser(tmp_path).browse("state", "az")
+
+    assert len(calls) == 1
+    assert result.status == "partial"
+    assert "Some alert pages" in result.note
+    assert result.alerts[0].instruction == "Move to higher ground."
+
+
+def test_canadian_regional_browser_includes_unlocated_polygon_alerts(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(
+        "bt_weather.alert_browser.get_json",
+        lambda _url: {
+            "features": [
+                {
+                    "id": "canada-1",
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[[-76, 45], [-75, 45], [-75, 46], [-76, 45]]],
+                    },
+                    "properties": {
+                        "alert_name_en": "Snowfall Warning",
+                        "alert_text_en": "Heavy snow is expected.",
+                        "province": "Ontario",
+                    },
+                }
+            ]
+        },
+    )
+
+    result = AlertBrowser(tmp_path).browse("canada")
+
+    assert result.status == "current"
+    assert result.alerts[0].event == "Snowfall Warning"
+    assert result.alerts[0].description == "Heavy snow is expected."
+
+
+def test_norway_feed_preserves_alert_severity_and_location(monkeypatch, tmp_path) -> None:
+    feed = b"""<rss><channel><item>
+      <guid>norway-warning-1</guid><title>Flood, warning</title>
+      <link>https://api.met.no/weatherapi/metalerts/2.0/current/warning-1.xml</link>
+      <event>Flood</event><severity>Severe</severity><urgency>Immediate</urgency>
+      <areaDesc>Oslo</areaDesc><expires>2999-01-01T00:00:00Z</expires>
+    </item></channel></rss>"""
+    monkeypatch.setattr("bt_weather.alert_browser.get_bytes", lambda *_args, **_kwargs: feed)
+
+    result = AlertBrowser(tmp_path).browse("norway")
+
+    assert result.source == "MET Norway"
+    assert result.alerts[0].event == "Flood"
+    assert result.alerts[0].severity == "Severe"
+    assert result.alerts[0].urgency == "Immediate"
+    assert result.alerts[0].area == "Oslo"
+    assert result.alerts[0].expires == "2999-01-01T00:00:00Z"
+
+
+def test_meteoalarm_country_feed_defers_full_text_and_adds_required_notice(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    feed = b"""<feed xmlns="http://www.w3.org/2005/Atom">
+    <entry>
+      <id>warning-1</id><title>Rain warning</title><updated>2026-12-10T12:00:00Z</updated>
+      <severity>Moderate</severity><urgency>Expected</urgency><areaDesc>Tyrol</areaDesc>
+      <link type="application/cap+xml"
+        href="https://feeds.meteoalarm.org/api/v1/warnings/warning-1"/>
+      <geocode><valueName>EMMA_ID</valueName><value>AT001</value></geocode>
+    </entry></feed>"""
+    cap = b"""<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+    <identifier>cap-1</identifier><sent>2026-12-10T12:00:00Z</sent>
+    <info><senderName>GeoSphere Austria</senderName><language>en-GB</language>
+      <event>Rain</event><severity>Moderate</severity><urgency>Expected</urgency>
+      <headline>Heavy rain expected.</headline><description>Official warning text.</description>
+      <instruction>Take care.</instruction><expires>2999-01-01T00:00:00Z</expires>
+      <area><areaDesc>Tyrol</areaDesc></area>
+    </info></alert>"""
+    calls = []
+
+    def get_bytes(url, **_kwargs):
+        calls.append(url)
+        return feed if "feeds/meteoalarm" in url else cap
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_bytes", get_bytes)
+    browser = AlertBrowser(tmp_path)
+    result = browser.browse("country", "AT")
+    detail = browser.detail(result, result.alerts[0])
+
+    assert result.source == "MeteoAlarm"
+    assert "country-wide" in result.note
+    assert result.alerts[0].severity == "Moderate"
+    assert [item.identifier for item in filtered_alerts(result.alerts, severity="Moderate")] == [
+        result.alerts[0].identifier
+    ]
+    assert detail.event == "Rain"
+    assert detail.source == "GeoSphere Austria"
+    assert detail.instruction == "Take care."
+    assert "www.meteoalarm.org" in detail.description
+    assert calls == [
+        "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-austria",
+        "https://feeds.meteoalarm.org/api/v1/warnings/warning-1",
+    ]
+    assert browser.detail(result, result.alerts[0]).description == detail.description
+    assert len(calls) == 2
+
+
+def test_meteoalarm_stale_cache_is_labeled_when_refresh_fails(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    cache_path = tmp_path / "weather-alert-browser-cache.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "meteoalarm:AT": {
+                    "checked_at": "2020-01-01T00:00:00+00:00",
+                    "rows": [
+                        {
+                            "identifier": "cached-warning",
+                            "title": "Rain warning",
+                            "status": "Actual",
+                            "message_type": "Alert",
+                            "expires": "2999-01-01T00:00:00+00:00",
+                        }
+                    ],
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    def fail_refresh(*_args, **_kwargs):
+        raise HttpError("Provider timed out.")
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_bytes", fail_refresh)
+
+    result = AlertBrowser(tmp_path).browse("country", "AT")
+
+    assert result.status == "stale"
+    assert result.checked_at == "2020-01-01T00:00:00+00:00"
+    assert result.alerts[0].identifier == "cached-warning"
+    assert "stale cached alert feed" in result.note
+    assert "country-wide" in result.note
+
+
+def test_alert_browser_filters_do_not_change_watch_filters() -> None:
+    alerts = [
+        WeatherAlert("a", "Flood Warning", severity="Severe", area="Pima County"),
+        WeatherAlert("b", "Wind Advisory", severity="Minor", area="Pinal County"),
+    ]
+    settings = WeatherSettings(severity_floor="all", muted_alert_events=["wind"])
+
+    selected = filtered_alerts(alerts, text="pima flood", severity="Severe")
+
+    assert [alert.identifier for alert in selected] == ["a"]
+    assert settings.severity_floor == "all"
+    assert settings.muted_alert_events == ["wind"]
 
 
 def test_muted_alert_terms_filter_display_and_notifications() -> None:
