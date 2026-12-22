@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from bt_weather.alert_browser import AlertBrowserResult
 from bt_weather.history import HistoryDay, HistoryHour, HistoryResult
 from bt_weather.models import (
     AirQuality,
@@ -174,8 +175,51 @@ class FixtureHistoryProvider:
         )
 
 
+class FixtureAlertBrowser:
+    def browse(self, scope: str, value: str = "") -> AlertBrowserResult:
+        area = value.upper() if scope == "state" else value or "Fixture region"
+        source = {
+            "nws": "Fixture National Weather Service",
+            "state": "Fixture National Weather Service",
+            "canada": "Fixture Environment and Climate Change Canada",
+            "norway": "Fixture MET Norway",
+            "country": "Fixture MeteoAlarm",
+        }.get(scope, "Fixture weather alert source")
+        return AlertBrowserResult(
+            area=area,
+            source=source,
+            checked_at="2026-12-10T13:01:00Z",
+            alerts=[
+                WeatherAlert(
+                    identifier="fixture-alert-1",
+                    event="Severe Thunderstorm Warning",
+                    severity="Severe",
+                    urgency="Immediate",
+                    headline="Severe thunderstorm warning until 4:30 PM MST.",
+                    description="Fixture alert text.",
+                    instruction="Move indoors to a sturdy building.",
+                    area="Pima County",
+                    source=source,
+                )
+            ],
+        )
+
+    def for_location(self, location: WeatherLocation) -> AlertBrowserResult:
+        result = self.browse("nws")
+        result.area = location.label
+        return result
+
+    def detail(self, result: AlertBrowserResult, alert: WeatherAlert) -> WeatherAlert:
+        return alert
+
+
 class FixtureExtrasProvider:
-    def around(self, location):
+    def around(self, location, *, compact=False):
+        if compact:
+            return [
+                "Current nearby conditions: dry",
+                "Nearby: Rain, 25 miles northeast, moving toward you",
+            ]
         return [
             "Dry here now.",
             "Rain 25 miles northeast, moving toward you.",
@@ -183,23 +227,47 @@ class FixtureExtrasProvider:
             "Movement is judged from the wind at each place, so treat it as a rough guide.",
         ]
 
-    def pollen(self, location):
-        return "Pollen: alder low, grass moderate."
+    def pollen(self, location, *, compact=False):
+        return (
+            ["Pollen levels", "alder low", "grass moderate"]
+            if compact
+            else "Pollen: alder low, grass moderate."
+        )
 
-    def marine(self, location):
+    def marine(self, location, *, compact=False):
+        if compact:
+            return [
+                "Marine conditions: unavailable",
+                "The fixture point is inland.",
+            ]
         return "Open-Meteo did not return marine data for this inland point."
 
     def nws_product(self, location, code):
         name = "Area Forecast Discussion" if code == "AFD" else "Hazardous Weather Outlook"
         return f"{name} from the National Weather Service office TWC.\n\nFixture product text."
 
-    def latest_station(self, location):
+    def latest_station(self, location, *, compact=False):
+        if compact:
+            return (
+                "Station: Tucson\nTemperature: 76 degrees Fahrenheit\n"
+                "Condition: partly cloudy\nWind: southwest, 12 miles per hour"
+            )
         return "Right now at Tucson: 76 degrees Fahrenheit and partly cloudy, wind southwest 12 miles per hour."
 
-    def tropical_storms(self, location):
+    def tropical_storms(self, location, *, compact=False):
+        if compact:
+            return ["Active tropical storms: none reported"]
         return "The National Hurricane Center lists no active tropical storms."
 
-    def severe_outlook(self, location):
+    def severe_outlook(self, location, *, compact=False):
+        if compact:
+            return [
+                "Storm Prediction Center outlook",
+                "Day 1: marginal risk of severe storms, level 1 of 5",
+                "Day 2: no severe risk",
+                "Day 3: no severe risk",
+                "An outlook is not a warning.",
+            ]
         return (
             "Storm Prediction Center outlook: Day 1 marginal risk, level 1 of 5. "
             "Day 2 no severe risk. Day 3 no severe risk. An outlook is not a warning."

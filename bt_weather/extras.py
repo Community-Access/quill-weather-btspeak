@@ -132,7 +132,7 @@ class TropicalStorm:
 
 
 class KeylessExtrasProvider:
-    def around(self, location: WeatherLocation) -> list[str]:
+    def around(self, location: WeatherLocation, *, compact: bool = False) -> list[str]:
         points = around_points(location.latitude, location.longitude)
         raw = get_json(
             query_url(
@@ -149,10 +149,20 @@ class KeylessExtrasProvider:
                 },
             )
         )
-        return around_text(parse_around(raw, location), metric=False)
+        return around_text(
+            parse_around(raw, location),
+            metric=False,
+            compact=compact,
+            expected_points=len(points),
+        )
 
-    def pollen(self, location: WeatherLocation) -> str:
+    def pollen(self, location: WeatherLocation, *, compact: bool = False) -> str | list[str]:
         if not in_europe(location.latitude, location.longitude):
+            if compact:
+                return [
+                    "Pollen coverage: Europe only",
+                    "No conclusion about pollen levels is available for this location.",
+                ]
             return (
                 "Pollen coverage is currently available for European locations. "
                 "That does not mean there is no pollen at this location."
@@ -168,9 +178,9 @@ class KeylessExtrasProvider:
                 },
             )
         )
-        return pollen_text(parse_pollen(raw))
+        return pollen_text(parse_pollen(raw), compact=compact)
 
-    def marine(self, location: WeatherLocation) -> str:
+    def marine(self, location: WeatherLocation, *, compact: bool = False) -> str | list[str]:
         raw = get_json(
             query_url(
                 MARINE_URL,
@@ -186,10 +196,17 @@ class KeylessExtrasProvider:
             )
         )
         found = parse_marine(raw)
-        return marine_text(found, metric=False) if found is not None else (
-            "Open-Meteo did not return marine data for this point. "
-            "That may mean it is inland or outside the marine grid."
-        )
+        if found is None:
+            if compact:
+                return [
+                    "Marine conditions: unavailable",
+                    "The point may be inland or outside the marine grid.",
+                ]
+            return (
+                "Open-Meteo did not return marine data for this point. "
+                "That may mean it is inland or outside the marine grid."
+            )
+        return marine_text(found, metric=False, compact=compact)
 
     def nws_product(self, location: WeatherLocation, code: str) -> str:
         if not _is_united_states(location.latitude, location.longitude):
@@ -216,8 +233,15 @@ class KeylessExtrasProvider:
         )
         return product_text(found)
 
-    def latest_station(self, location: WeatherLocation) -> str:
+    def latest_station(
+        self,
+        location: WeatherLocation,
+        *,
+        compact: bool = False,
+    ) -> str:
         if not _is_united_states(location.latitude, location.longitude):
+            if compact:
+                return "Station coverage: U.S. National Weather Service only"
             return "National Weather Service station readings cover the United States."
         point = _nws_point(location)
         stations_url = str(point.get("properties", {}).get("observationStations", ""))
@@ -233,21 +257,41 @@ class KeylessExtrasProvider:
             raw = get_json(f"{NWS_URL}/stations/{station}/observations/latest")
             reading = parse_station(raw, name, station)
             if reading.temperature_c is not None:
-                return station_text(reading)
+                return station_text(reading, compact=compact)
         return "Nearby National Weather Service stations did not provide a usable reading just now."
 
-    def tropical_storms(self, location: WeatherLocation) -> str:
+    def tropical_storms(
+        self,
+        location: WeatherLocation,
+        *,
+        compact: bool = False,
+    ) -> str | list[str]:
         raw = get_json(NHC_URL)
         storms = parse_storms(raw)
         if not storms:
+            if compact:
+                return ["Active tropical storms: none reported"]
             return "The National Hurricane Center lists no active tropical storms."
-        lines = [f"The National Hurricane Center lists {len(storms)} active storm{'s' if len(storms) != 1 else ''}."]
-        lines.extend(storm_text(storm, location) for storm in storms)
+        lines = [
+            (
+                f"Active tropical storms: {len(storms)}"
+                if compact
+                else f"The National Hurricane Center lists {len(storms)} active storm{'s' if len(storms) != 1 else ''}."
+            )
+        ]
+        lines.extend(storm_text(storm, location, compact=compact) for storm in storms)
         lines.append("Storm positions are for awareness only, not for navigation.")
         return "\n".join(lines)
 
-    def severe_outlook(self, location: WeatherLocation) -> str:
+    def severe_outlook(
+        self,
+        location: WeatherLocation,
+        *,
+        compact: bool = False,
+    ) -> str | list[str]:
         if not _is_united_states(location.latitude, location.longitude):
+            if compact:
+                return "Severe storm outlook coverage: United States only"
             return "The Storm Prediction Center severe-storm outlook covers the United States."
         found: list[str] = []
         for day in range(1, 4):
@@ -259,9 +303,15 @@ class KeylessExtrasProvider:
             )
             words = SPC_LABELS.get(label, ("no thunderstorm risk in the outlook", -1))[0]
             if level < 1:
-                found.append(f"Day {day}: {words}.")
+                found.append(f"Day {day}: {words}" if compact else f"Day {day}: {words}.")
             else:
-                found.append(f"Day {day}: {words}, level {level} of 5.")
+                found.append(
+                    f"Day {day}: {words}, level {level} of 5"
+                    if compact
+                    else f"Day {day}: {words}, level {level} of 5."
+                )
+        if compact:
+            return ["Storm Prediction Center outlook", *found, "An outlook is not a warning."]
         return (
             "Storm Prediction Center outlook for your area. "
             + " ".join(found)
@@ -358,11 +408,21 @@ def parse_around(raw: object, location: WeatherLocation) -> list[AroundSample]:
     return result
 
 
-def around_text(samples: list[AroundSample], *, metric: bool) -> list[str]:
+def around_text(
+    samples: list[AroundSample],
+    *,
+    metric: bool,
+    compact: bool = False,
+    expected_points: int | None = None,
+) -> list[str]:
+    incomplete = expected_points is not None and len(samples) < expected_points
     here = next((sample for sample in samples if sample.bearing is None), None)
     lines: list[str] = []
     if here is not None:
-        lines.append(f"{_wet_name(here)} here now." if here.wet else "Dry here now.")
+        if compact:
+            lines.append(f"Current nearby conditions: {_wet_name(here) if here.wet else 'dry'}")
+        else:
+            lines.append(f"{_wet_name(here)} here now." if here.wet else "Dry here now.")
     nearest: dict[float, AroundSample] = {}
     for sample in samples:
         if sample.bearing is None or not sample.wet:
@@ -370,20 +430,46 @@ def around_text(samples: list[AroundSample], *, metric: bool) -> list[str]:
         if sample.bearing not in nearest or sample.kilometres < nearest[sample.bearing].kilometres:
             nearest[sample.bearing] = sample
     if not nearest:
-        lines.append(
-            f"No rain or snow within about {_distance(max(RINGS_KM), metric)} in any direction."
-        )
+        if incomplete:
+            lines.append(
+                "Nearby precipitation: incomplete coverage; none reported at checked points."
+                if compact
+                else (
+                    "Nearby precipitation could not be fully checked; no rain or snow was "
+                    "reported at the available sample points."
+                )
+            )
+        else:
+            lines.append(
+                f"Nearby precipitation: none within about {_distance(max(RINGS_KM), metric)}"
+                if compact
+                else f"No rain or snow within about {_distance(max(RINGS_KM), metric)} in any direction."
+            )
         return lines
     for sample in sorted(nearest.values(), key=lambda item: (item.kilometres, item.bearing or 0)):
         line = (
-            f"{_wet_name(sample)} {_distance(sample.kilometres, metric)} "
+            f"Nearby: {_wet_name(sample)}, {_distance(sample.kilometres, metric)} "
             f"{direction(sample.bearing or 0)}"
+            if compact
+            else (
+                f"{_wet_name(sample)} {_distance(sample.kilometres, metric)} "
+                f"{direction(sample.bearing or 0)}"
+            )
         )
         movement = _movement(sample)
-        lines.append(f"{line}, {movement}." if movement else f"{line}.")
-    lines.append(
-        "Movement is judged from the wind at each place, so treat it as a rough guide."
-    )
+        lines.append(f"{line}, {movement}" if compact and movement else (
+            f"{line}, {movement}." if movement else f"{line}."
+        ))
+    if compact:
+        lines.append("Movement is estimated from local wind.")
+    else:
+        lines.append(
+            "Movement is judged from the wind at each place, so treat it as a rough guide."
+        )
+    if incomplete:
+        lines.append(
+            "Nearby coverage is incomplete; some sample points were unavailable."
+        )
     return lines
 
 
@@ -441,8 +527,14 @@ def parse_pollen(raw: object) -> PollenLevels | None:
     return PollenLevels(levels) if levels else None
 
 
-def pollen_text(pollen: PollenLevels | None) -> str:
+def pollen_text(
+    pollen: PollenLevels | None,
+    *,
+    compact: bool = False,
+) -> str | list[str]:
     if pollen is None:
+        if compact:
+            return ["Pollen readings: unavailable"]
         return "No current pollen readings were returned."
     found: list[tuple[float, str]] = []
     for key, name, low, high in POLLEN:
@@ -452,8 +544,12 @@ def pollen_text(pollen: PollenLevels | None) -> str:
         level = "low" if value < low else "high" if value >= high else "moderate"
         found.append((value, f"{name} {level}"))
     if not found:
+        if compact:
+            return ["Pollen levels: none detected"]
         return "Pollen: none in the air right now."
     found.sort(reverse=True)
+    if compact:
+        return ["Pollen levels", *(f"{text}" for _value, text in found)]
     return "Pollen: " + ", ".join(text for _value, text in found) + "."
 
 
@@ -471,26 +567,48 @@ def parse_marine(raw: object) -> MarineConditions | None:
     return result if result.has_data else None
 
 
-def marine_text(marine: MarineConditions | None, *, metric: bool) -> str:
+def marine_text(
+    marine: MarineConditions | None,
+    *,
+    metric: bool,
+    compact: bool = False,
+) -> str | list[str]:
     if marine is None:
         return ""
     pieces: list[str] = []
     if marine.wave_height_m is not None:
-        wave = f"waves {_height(marine.wave_height_m, metric)}"
-        if marine.wave_direction is not None:
-            wave += f" from the {direction(marine.wave_direction)}"
-        if marine.wave_period_s:
-            wave += f" every {round(marine.wave_period_s)} seconds"
-        pieces.append(wave)
+        if compact:
+            pieces.append(f"Wave height: {_height(marine.wave_height_m, metric)}")
+            if marine.wave_direction is not None:
+                pieces.append(f"Wave direction: {direction(marine.wave_direction)}")
+            if marine.wave_period_s:
+                pieces.append(f"Wave period: {round(marine.wave_period_s)} seconds")
+        else:
+            wave = f"waves {_height(marine.wave_height_m, metric)}"
+            if marine.wave_direction is not None:
+                wave += f" from the {direction(marine.wave_direction)}"
+            if marine.wave_period_s:
+                wave += f" every {round(marine.wave_period_s)} seconds"
+            pieces.append(wave)
     if marine.swell_height_m is not None:
-        pieces.append(f"swell {_height(marine.swell_height_m, metric)}")
+        pieces.append(
+            f"Swell height: {_height(marine.swell_height_m, metric)}"
+            if compact
+            else f"swell {_height(marine.swell_height_m, metric)}"
+        )
     if marine.sea_temperature_c is not None:
         value = (
             marine.sea_temperature_c
             if metric
             else marine.sea_temperature_c * 9 / 5 + 32
         )
-        pieces.append(f"sea temperature {round(value)} degrees")
+        pieces.append(
+            f"Sea temperature: {round(value)} degrees"
+            if compact
+            else f"sea temperature {round(value)} degrees"
+        )
+    if compact:
+        return ["Marine conditions", *pieces] if pieces else []
     return "Sea: " + ", ".join(pieces) + "." if pieces else ""
 
 
@@ -576,10 +694,31 @@ def _speed_kmh(value: float | None, unit: str) -> float | None:
     return value * 3.6 if "m_s" in unit else value
 
 
-def station_text(reading: NwsReading) -> str:
+def station_text(reading: NwsReading, *, compact: bool = False) -> str:
     lead = f"Right now at {reading.station}" if reading.station else "Right now at the nearest station"
     if reading.temperature_c is None:
-        return lead + " no usable temperature was reported just now."
+        result = lead + " no usable temperature was reported just now."
+        return result if reading.wind_kmh is not None else result + " Wind was not reported."
+    if compact:
+        lines = [f"Station: {reading.station or 'nearest station'}"]
+        lines.append(
+            f"Temperature: {round(reading.temperature_c * 9 / 5 + 32)} degrees Fahrenheit"
+        )
+        if reading.description:
+            lines.append(f"Condition: {reading.description.lower()}")
+        if reading.wind_kmh is not None:
+            wind = round(reading.wind_kmh / 1.609344)
+            heading = direction(reading.wind_degrees) if reading.wind_degrees is not None else "unknown direction"
+            lines.append(f"Wind: {heading}, {wind} miles per hour")
+        else:
+            lines.append("Wind: not reported")
+        if reading.gust_kmh is not None:
+            lines.append(f"Gust: {round(reading.gust_kmh / 1.609344)} miles per hour")
+        if reading.humidity is not None:
+            lines.append(f"Humidity: {round(reading.humidity)} percent")
+        if reading.observed_at:
+            lines.append(f"Observed: {reading.observed_at}")
+        return "\n".join(lines)
     pieces = [f"{round(reading.temperature_c * 9 / 5 + 32)} degrees Fahrenheit"]
     if reading.description:
         pieces.append(reading.description.lower())
@@ -587,6 +726,8 @@ def station_text(reading: NwsReading) -> str:
         wind = round(reading.wind_kmh / 1.609344)
         heading = direction(reading.wind_degrees) + " " if reading.wind_degrees is not None else ""
         pieces.append(f"wind {heading}{wind} miles per hour")
+    else:
+        pieces.append("wind not reported")
     sentence = lead + ": " + ", ".join(pieces) + "."
     if reading.observed_at:
         sentence += f" Observed {reading.observed_at}."
@@ -613,7 +754,12 @@ def parse_storms(raw: object) -> list[TropicalStorm]:
     return result
 
 
-def storm_text(storm: TropicalStorm, location: WeatherLocation) -> str:
+def storm_text(
+    storm: TropicalStorm,
+    location: WeatherLocation,
+    *,
+    compact: bool = False,
+) -> str:
     classes = {
         "TD": "Tropical Depression",
         "TS": "Tropical Storm",
@@ -636,6 +782,16 @@ def storm_text(storm: TropicalStorm, location: WeatherLocation) -> str:
             storm.longitude,
         )
     )
+    if compact:
+        parts = [f"{title}: {miles:,} miles {heading}"]
+        if storm.moving_degrees is not None and storm.moving_mph is not None:
+            parts.append(
+                f"Movement: {direction(storm.moving_degrees)}, "
+                f"{round(storm.moving_mph)} miles per hour"
+            )
+        if storm.wind_knots:
+            parts.append(f"Wind: {round(storm.wind_knots * 1.15078)} miles per hour")
+        return "\n".join(parts)
     sentence = f"{title} is {miles:,} miles {heading} of you"
     if storm.moving_degrees is not None and storm.moving_mph is not None:
         sentence += (

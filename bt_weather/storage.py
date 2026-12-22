@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,10 @@ class WeatherSettings:
     alert_sound_repeats: int = 1
     history_years: int = 20
     report_style: str = "sentences"
+    alert_browser_severity: str = ""
+    alert_browser_category: str = ""
+    alert_browser_event: str = ""
+    alert_browser_text: str = ""
     show_uv_index: bool = True
     show_sun_times: bool = True
     show_moon: bool = True
@@ -60,6 +65,18 @@ class WeatherSettings:
         ]
         if self.report_style not in {"sentences", "compact"}:
             self.report_style = "sentences"
+        if self.alert_browser_severity not in {
+            "",
+            "extreme",
+            "severe",
+            "moderate",
+            "minor",
+            "unknown",
+        }:
+            self.alert_browser_severity = ""
+        self.alert_browser_category = str(self.alert_browser_category).strip()
+        self.alert_browser_event = str(self.alert_browser_event).strip()
+        self.alert_browser_text = str(self.alert_browser_text).strip()
         return self
 
 
@@ -233,6 +250,9 @@ def location_from_dict(raw: object) -> WeatherLocation | None:
     name = str(raw.get("name", "")).strip()
     if not identifier or not name:
         return None
+    zone_id = str(raw.get("zone_id", "")).strip().upper()
+    if zone_id and not re.fullmatch(r"[A-Z]{2}[CZ]\d{3}", zone_id):
+        return None
     return WeatherLocation(
         identifier=identifier,
         name=name,
@@ -240,6 +260,7 @@ def location_from_dict(raw: object) -> WeatherLocation | None:
         longitude=longitude,
         country_code=str(raw.get("country_code", "")),
         timezone=str(raw.get("timezone", "")),
+        zone_id=zone_id,
     )
 
 

@@ -20,7 +20,11 @@ def canada_url(latitude: float, longitude: float) -> str:
     return query_url(ECCC_URL, {"f": "json", "limit": 100, "bbox": bbox})
 
 
-def parse_canadian_alerts(raw: object, latitude: float, longitude: float) -> list[WeatherAlert]:
+def parse_canadian_alerts(
+    raw: object,
+    latitude: float | None,
+    longitude: float | None,
+) -> list[WeatherAlert]:
     features = raw.get("features") if isinstance(raw, dict) else None
     found: dict[str, WeatherAlert] = {}
     now = datetime.now(UTC)
@@ -34,7 +38,12 @@ def parse_canadian_alerts(raw: object, latitude: float, longitude: float) -> lis
         if expires is not None and expires <= now:
             continue
         geometry = feature.get("geometry")
-        if geometry is not None and not geometry_contains(geometry, latitude, longitude):
+        if (
+            geometry is not None
+            and latitude is not None
+            and longitude is not None
+            and not geometry_contains(geometry, latitude, longitude)
+        ):
             continue
         name = str(
             properties.get("alert_name_en")

@@ -7,11 +7,19 @@ from datetime import date
 from functools import partial
 from logging import Logger
 from pathlib import Path
+from typing import Protocol
 
-from BTSpeak import dialogs, host
+from BTSpeak import dialogs, host, script
 from BTSpeak.dialogs import DynamicMenuDialog, DynamicMenuItem, InputField
 
-from bt_weather import __version__, alert_sound, date_query
+from bt_weather import (
+    __version__,
+    alert_browser,
+    alert_sound,
+    date_query,
+    place_catalog,
+)
+from bt_weather.alert_browser import AlertBrowser, AlertBrowserResult
 from bt_weather.date_query import DateQueryError
 from bt_weather.history_render import past_day_lines, range_lines, same_date_lines
 from bt_weather.http import HttpError
@@ -22,27 +30,53 @@ from bt_weather.render import (
     alert_menu_label,
     alert_summary_lines,
     current_report_lines,
+    friendly_time,
     hourly_lines,
     source_lines,
 )
 from bt_weather.service import WeatherService
 
+NEXT_LOCATION_CHORD = "\u2834"
+PREVIOUS_LOCATION_CHORD = "\u2826"
+
+
+class AlertBrowserService(Protocol):
+    def browse(self, scope: str, value: str = "") -> AlertBrowserResult: ...
+
+    def for_location(self, location: WeatherLocation) -> AlertBrowserResult: ...
+
+    def detail(
+        self,
+        result: AlertBrowserResult,
+        alert: WeatherAlert,
+    ) -> WeatherAlert: ...
+
 
 class WeatherUI:
-    def __init__(self, service: WeatherService, logger: Logger, extras) -> None:
+    def __init__(
+        self,
+        service: WeatherService,
+        logger: Logger,
+        extras,
+        alert_browser_service: AlertBrowserService | None = None,
+    ) -> None:
         self.service = service
         self.logger = logger
         self.extras = extras
+        self.alert_browser = alert_browser_service or AlertBrowser(service.store.data_dir)
         self.report: WeatherReport | None = None
+        self.help_directory: Path | None = None
 
     def run(self, help_directory: Path) -> None:
-        host.push_app_context("quill-weather", help_dir=help_directory)
+        self.help_directory = help_directory.resolve()
+        host.push_app_context("quill-weather", help_dir=self.help_directory)
         try:
             self._show_whats_new_if_needed()
             dialogs.dynamic_menu(
                 [
                     DynamicMenuItem("Current Weather", shortcut="c", action=self.show_current),
                     DynamicMenuItem("Active Alerts", shortcut="a", action=self.show_alerts),
+                    DynamicMenuItem("Browse Alerts", shortcut="b", action=self.browse_alerts),
                     DynamicMenuItem("Hourly Forecast", shortcut="h", action=self.show_hourly),
                     DynamicMenuItem("All Locations", shortcut="o", action=self.show_all_locations),
                     DynamicMenuItem("Weather History", shortcut="y", action=self.show_history),
@@ -63,14 +97,14 @@ class WeatherUI:
         if report is None:
             return "Weather is not available."
         self.report = report
-        dialogs.view_lines(current_report_lines(report, self.service.settings))
+        self._view_lines(current_report_lines(report, self.service.settings))
         return None
 
     def show_hourly(self) -> str | None:
         report = self._refresh()
         if report is None:
             return "The hourly forecast is not available."
-        dialogs.view_lines(hourly_lines(report, self.service.settings))
+        self._view_lines(hourly_lines(report, self.service.settings))
         return None
 
     def show_all_locations(self) -> str | None:
@@ -91,7 +125,14 @@ class WeatherUI:
                     action=partial(self._show_saved_location, location.identifier),
                 )
             )
-        dialogs.dynamic_menu(items, title="All Locations")
+        dialogs.dynamic_menu(
+            items,
+            title="All Locations",
+            global_keys={
+                NEXT_LOCATION_CHORD: partial(self._move_location_selection, 1),
+                PREVIOUS_LOCATION_CHORD: partial(self._move_location_selection, -1),
+            },
+        )
         return None
 
     def _show_all_location_summaries(self) -> None:
@@ -102,7 +143,7 @@ class WeatherUI:
                 lines.append(f"{location.label}: weather is not available.")
                 continue
             lines.extend(["", *current_report_lines(report, self.service.settings)])
-        dialogs.view_lines(lines)
+        self._view_lines(lines)
 
     def _show_saved_location(self, identifier: str) -> None:
         location = next(
@@ -114,7 +155,7 @@ class WeatherUI:
             return
         report = self._refresh(location, announce=True)
         if report is not None:
-            dialogs.view_lines(current_report_lines(report, self.service.settings))
+            self._view_lines(current_report_lines(report, self.service.settings))
 
     def show_release_notes(self) -> str | None:
         dialogs.dynamic_menu(
@@ -130,7 +171,7 @@ class WeatherUI:
         return None
 
     def _show_release_notes_for(self, version: str) -> None:
-        dialogs.view_lines(release_note_lines(version))
+        self._view_lines(release_note_lines(version))
 
     def _show_whats_new_if_needed(self) -> None:
         if self.service.seen_release_version == __version__:
@@ -138,7 +179,7 @@ class WeatherUI:
         notes = RELEASE_NOTES.get(__version__)
         if notes is None:
             raise ValueError(f"Release notes are missing for version {__version__}.")
-        dialogs.view_lines(
+        self._view_lines(
             [
                 f"What's New in Quill Weather {__version__}",
                 "",
@@ -153,7 +194,14 @@ class WeatherUI:
             return "Weather alerts are not available."
         alerts = self.service.filtered_alerts(report)
         if not alerts:
-            dialogs.show_message("\n".join(alert_summary_lines(report)))
+            dialogs.show_message(
+                "\n".join(
+                    alert_summary_lines(
+                        report,
+                        compact=self.service.settings.report_style == "compact",
+                    )
+                )
+            )
             return None
         dialogs.dynamic_menu(
             [
@@ -167,27 +215,326 @@ class WeatherUI:
         )
         return None
 
+    def browse_alerts(self) -> str | None:
+        selected_scope = dialogs.request_choice(
+            {
+                "nws": "All U.S. National Weather Service areas",
+                "state": "U.S. state or territory",
+                "canada": "Canada",
+                "norway": "Norway",
+                "country": "MeteoAlarm country",
+                "place": "Search a city, postal code, address, named place, or coordinates",
+            },
+            "Choose an alert area",
+        )
+        if selected_scope is None:
+            return "Alert browsing canceled."
+        scope = selected_scope.key
+        try:
+            if scope == "state":
+                state = dialogs.request_input("Two-letter U.S. state or territory code")
+                if state is None:
+                    return "Alert browsing canceled."
+                with dialogs.activity("Checking regional alerts"):
+                    result = self.alert_browser.browse("state", state)
+            elif scope == "canada":
+                with dialogs.activity("Checking Canadian alerts"):
+                    result = self.alert_browser.browse("canada")
+            elif scope == "norway":
+                with dialogs.activity("Checking Norway alerts"):
+                    result = self.alert_browser.browse("norway")
+            elif scope == "country":
+                country = dialogs.request_choice(
+                    alert_browser.country_choices(),
+                    "Choose a MeteoAlarm country",
+                )
+                if country is None:
+                    return "Alert browsing canceled."
+                with dialogs.activity("Checking country alerts"):
+                    result = self.alert_browser.browse("country", country.key)
+            elif scope == "place":
+                result = self._browse_place_alerts()
+                if isinstance(result, str):
+                    return result
+            else:
+                with dialogs.activity("Checking National Weather Service alerts"):
+                    result = self.alert_browser.browse("nws")
+        except (HttpError, ValueError) as error:
+            return str(error)
+        except Exception:
+            self.logger.exception("alert browser request failed")
+            return "The selected alert sources could not be checked."
+        self._show_alert_browser_result(result)
+        return None
+
+    def _browse_place_alerts(self) -> AlertBrowserResult | str:
+        query = dialogs.request_input(
+            "Search for a city, postal code, address, named place, or latitude, longitude"
+        )
+        if query is None:
+            return "Alert browsing canceled."
+        matches = self.service.search_locations(query)
+        if matches.error:
+            return matches.error
+        if not matches.locations:
+            return "No places matched. Try a city and country, postal code, or coordinates."
+        if len(matches.locations) == 1:
+            location = matches.locations[0]
+        else:
+            choices = {
+                str(index): location.label
+                for index, location in enumerate(matches.locations, start=1)
+            }
+            selected = dialogs.request_choice(choices, "Confirm the alert location")
+            if selected is None:
+                return "Alert browsing canceled."
+            location = matches.locations[int(selected.key) - 1]
+        if not location.country_code:
+            provider = dialogs.request_choice(
+                {
+                    "US": "United States: National Weather Service point alerts",
+                    "CA": "Canada: Environment and Climate Change Canada point alerts",
+                    "NO": "Norway: MET Norway point alerts",
+                    "country": "MeteoAlarm country-wide alerts",
+                },
+                "Choose the alert coverage for these coordinates",
+            )
+            if provider is None:
+                return "Alert browsing canceled."
+            if provider.key == "country":
+                country = dialogs.request_choice(
+                    alert_browser.country_choices(),
+                    "Choose the MeteoAlarm country",
+                )
+                if country is None:
+                    return "Alert browsing canceled."
+                location.country_code = country.key
+            else:
+                location.country_code = provider.key
+        with dialogs.activity(f"Checking alerts for {location.label}"):
+            result = self.alert_browser.for_location(location)
+        if matches.attribution:
+            result.note = " ".join(
+                part
+                for part in (
+                    result.note,
+                    f"Location search source: {matches.attribution}.",
+                )
+                if part
+            )
+        return result
+
+    def _show_alert_browser_result(self, result: AlertBrowserResult) -> None:
+        lines = [
+            f"Alert area: {result.area}",
+            f"Alert source: {result.source}",
+            f"Alert result: {result.status}",
+            f"Checked: {friendly_time(result.checked_at)}",
+            f"Active alerts: {len(result.alerts)}",
+        ]
+        if result.status == "empty":
+            lines.append("No active alerts were returned.")
+        if result.note:
+            lines.append(result.note)
+        self._view_lines(lines)
+        if not result.alerts:
+            return
+        settings = self.service.settings
+        category_choices = alert_browser.hazard_choices(
+            result.alerts,
+            settings.alert_browser_category,
+        )
+        category_default = (
+            settings.alert_browser_category
+            if settings.alert_browser_category in category_choices
+            else ""
+        )
+        filters = dialogs.request_form(
+            [
+                InputField(
+                    key="severity",
+                    prompt="Severity",
+                    field_type="choice",
+                    choices={
+                        "": "Any severity",
+                        "extreme": "Extreme",
+                        "severe": "Severe",
+                        "moderate": "Moderate",
+                        "minor": "Minor",
+                        "unknown": "Unknown",
+                    },
+                    default_text=settings.alert_browser_severity,
+                ),
+                InputField(
+                    key="category",
+                    prompt="Hazard category",
+                    field_type="choice",
+                    choices=category_choices,
+                    default_text=category_default,
+                ),
+                InputField(
+                    key="event",
+                    prompt="Specific event",
+                    field_type="choice",
+                    choices=alert_browser.event_choices(
+                        result.alerts,
+                        settings.alert_browser_event,
+                    ),
+                    default_text=settings.alert_browser_event,
+                ),
+                InputField(
+                    key="text",
+                    prompt="Search hazard, area, issuer, or alert text",
+                    default_text=settings.alert_browser_text,
+                ),
+                InputField(
+                    key="save_defaults",
+                    prompt="Save these browser-filter defaults",
+                    field_type="bool",
+                    default_bool=False,
+                ),
+                InputField(key="show", prompt="Show matching alerts", field_type="submit"),
+            ]
+        )
+        if filters is None:
+            return
+        selected = alert_browser.filtered_alerts(
+            result.alerts,
+            text=str(filters.get("text", "")),
+            category=str(filters.get("category", "")),
+            event=str(filters.get("event", "")),
+            severity=str(filters.get("severity", "")),
+        )
+        if filters.get("save_defaults"):
+            settings.alert_browser_severity = str(filters.get("severity", ""))
+            settings.alert_browser_category = str(filters.get("category", ""))
+            settings.alert_browser_event = str(filters.get("event", ""))
+            settings.alert_browser_text = str(filters.get("text", ""))
+            self.service.save_settings()
+        if not selected:
+            self._view_lines(["No alerts match those filters.", f"Alert source: {result.source}"])
+            return
+        items = [
+            DynamicMenuItem(
+                "Hazard Summary",
+                action=partial(self._show_hazard_summary, selected),
+            ),
+            *[
+                DynamicMenuItem(
+                    alert_menu_label(alert),
+                    action=partial(self._open_browsed_alert, result, alert),
+                )
+                for alert in selected
+            ],
+        ]
+        dialogs.dynamic_menu(items, title=f"Alerts for {result.area}")
+
+    def _show_hazard_summary(
+        self,
+        alerts: list[WeatherAlert],
+        menu: DynamicMenuDialog | None = None,
+    ) -> None:
+        self._view_lines(alert_browser.hazard_digest(alerts))
+
+    def _open_browsed_alert(
+        self,
+        result: AlertBrowserResult,
+        alert: WeatherAlert,
+        menu: DynamicMenuDialog | None = None,
+    ) -> None:
+        try:
+            detailed = self.alert_browser.detail(result, alert)
+            self._view_lines(
+                alert_detail_lines(detailed, self.service.settings.report_style)
+            )
+        except (HttpError, ValueError) as error:
+            dialogs.show_message(str(error))
+        except Exception:
+            self.logger.exception("alert detail could not be opened")
+            dialogs.show_message("The full alert text could not be opened.")
+
     def manage_locations(self) -> str | None:
         while True:
-            items = [
-                DynamicMenuItem("Current Location", shortcut="c", action=self.add_current_location),
-                DynamicMenuItem("Add Location", shortcut="a", action=self.add_location),
-            ]
-            for location in self.service.locations:
-                marker = " (default)" if location.identifier == self.service.primary_id else ""
-                items.append(
-                    DynamicMenuItem(
-                        title=location.label + marker,
-                        action=partial(self._choose_location, location.identifier),
-                        delete=partial(self._delete_location, location.identifier),
-                    )
-                )
-            choice = dialogs.dynamic_menu(items, title="Locations")
+            choice = dialogs.dynamic_menu(
+                self._location_menu_items(),
+                title="Locations",
+                global_keys={
+                    NEXT_LOCATION_CHORD: partial(self._move_managed_location, 1),
+                    PREVIOUS_LOCATION_CHORD: partial(self._move_managed_location, -1),
+                },
+            )
             if choice is None:
                 return None
 
+    def _location_menu_items(self) -> list[DynamicMenuItem]:
+        items = [
+            DynamicMenuItem("Current Location", shortcut="c", action=self.add_current_location),
+            DynamicMenuItem("Add Location", shortcut="a", action=self.add_location),
+            DynamicMenuItem("Browse Countries", shortcut="b", action=self.browse_countries),
+        ]
+        for location in self.service.locations:
+            marker = " (default)" if location.identifier == self.service.primary_id else ""
+            items.append(
+                DynamicMenuItem(
+                    title=location.label + marker,
+                    action=partial(self._choose_location, location.identifier),
+                    delete=partial(self._delete_location, location.identifier),
+                )
+            )
+        return items
+
+    def _move_managed_location(
+        self,
+        direction: int,
+        menu: DynamicMenuDialog,
+    ) -> str:
+        selected = menu.selection - 3
+        if not 0 <= selected < len(self.service.locations):
+            return "Select a saved location before reordering."
+        location = self.service.locations[selected]
+        if not self.service.move_location(location.identifier, direction):
+            return (
+                "That location is already last."
+                if direction > 0
+                else "That location is already first."
+            )
+        selected_index = next(
+            index
+            for index, item in enumerate(self.service.locations)
+            if item.identifier == location.identifier
+        )
+        menu.menu[:] = self._location_menu_items()
+        menu.selection = selected_index + 3
+        return f"Moved {location.label} {'down' if direction > 0 else 'up'}."
+
+    def browse_countries(self) -> str | None:
+        country = dialogs.request_choice(
+            place_catalog.country_choices(),
+            "Choose a country",
+        )
+        if country is None:
+            return "Country browsing canceled."
+        country_name = place_catalog.country_choices()[country.key]
+        locations = place_catalog.locations_for_country(country.key)
+        if not locations:
+            return f"No bundled city list is available for {country_name}."
+        choices = {
+            str(index): location.label
+            for index, location in enumerate(locations, start=1)
+        }
+        if len(locations) == 1:
+            location = locations[0]
+        else:
+            selected = dialogs.request_choice(choices, f"Choose a city in {country_name}")
+            if selected is None:
+                return "Country browsing canceled."
+            location = locations[int(selected.key) - 1]
+        return self._save_location(location, "bundled country/city list")
+
     def add_location(self) -> str | None:
-        query = dialogs.request_input("Search for a city or location")
+        query = dialogs.request_input(
+            "Search city, address, postal code, coordinates, or NWS zone code"
+        )
         if query is None:
             return "Add location canceled."
         result = self.service.search_locations(query)
@@ -195,17 +542,30 @@ class WeatherUI:
             return result.error
         if not result.locations:
             return "No locations matched that search."
-        choices = {
-            str(index): location.label
-            for index, location in enumerate(result.locations, start=1)
-        }
-        selected = dialogs.request_choice(choices, "Choose a location")
-        if selected is None:
-            return "Add location canceled."
-        location = result.locations[int(selected.key) - 1]
-        saved = self.service.add_location(location)
-        self.logger.info("saved location %s", saved.identifier)
-        return self._saved_location_message(saved)
+        if len(result.locations) == 1:
+            location = result.locations[0]
+        else:
+            choices = {
+                str(index): location.label
+                for index, location in enumerate(result.locations, start=1)
+            }
+            selected = dialogs.request_choice(choices, "Choose a location")
+            if selected is None:
+                return "Add location canceled."
+            location = result.locations[int(selected.key) - 1]
+        return self._save_location(location, result.attribution)
+
+    def _save_location(self, location: WeatherLocation, attribution: str = "") -> str:
+        existing = self.service.matching_location(location)
+        if existing is not None:
+            message = f"{existing.label} is already saved."
+        else:
+            saved = self.service.add_location(location)
+            self.logger.info("saved location %s", saved.identifier)
+            message = self._saved_location_message(saved)
+        if attribution:
+            message += f" Location source: {attribution}."
+        return message
 
     def add_current_location(self) -> str | None:
         try:
@@ -232,8 +592,7 @@ class WeatherUI:
             country_code=found.country_code,
             timezone=found.timezone,
         )
-        saved = self.service.add_location(location)
-        return self._saved_location_message(saved)
+        return self._save_location(location)
 
     def _saved_location_message(self, saved: WeatherLocation) -> str:
         primary = self.service.primary
@@ -397,7 +756,9 @@ class WeatherUI:
             source="Quill Weather for BT Speak",
         )
         self._announce_alerts([alert], persist=False)
-        dialogs.view_lines(alert_detail_lines(alert))
+        self._view_lines(
+            alert_detail_lines(alert, self.service.settings.report_style)
+        )
         return None
 
     def show_history(self) -> str | None:
@@ -439,13 +800,19 @@ class WeatherUI:
     def weather_around(self) -> str | None:
         return self._extra_lines(
             "Checking weather around you",
-            lambda location: self.extras.around(location),
+            lambda location: self.extras.around(
+                location,
+                compact=self.service.settings.report_style == "compact",
+            ),
         )
 
     def station_reading(self) -> str | None:
         return self._extra_lines(
             "Checking nearby stations",
-            lambda location: self.extras.latest_station(location),
+            lambda location: self.extras.latest_station(
+                location,
+                compact=self.service.settings.report_style == "compact",
+            ),
         )
 
     def forecast_discussion(self) -> str | None:
@@ -463,25 +830,37 @@ class WeatherUI:
     def pollen(self) -> str | None:
         return self._extra_lines(
             "Checking pollen",
-            lambda location: self.extras.pollen(location),
+            lambda location: self.extras.pollen(
+                location,
+                compact=self.service.settings.report_style == "compact",
+            ),
         )
 
     def marine(self) -> str | None:
         return self._extra_lines(
             "Checking marine conditions",
-            lambda location: self.extras.marine(location),
+            lambda location: self.extras.marine(
+                location,
+                compact=self.service.settings.report_style == "compact",
+            ),
         )
 
     def tropical_storms(self) -> str | None:
         return self._extra_lines(
             "Checking tropical storms",
-            lambda location: self.extras.tropical_storms(location),
+            lambda location: self.extras.tropical_storms(
+                location,
+                compact=self.service.settings.report_style == "compact",
+            ),
         )
 
     def severe_outlook(self) -> str | None:
         return self._extra_lines(
             "Checking the severe storm outlook",
-            lambda location: self.extras.severe_outlook(location),
+            lambda location: self.extras.severe_outlook(
+                location,
+                compact=self.service.settings.report_style == "compact",
+            ),
         )
 
     def compared_with_usual(self) -> str | None:
@@ -518,13 +897,23 @@ class WeatherUI:
                     f"{'warmer' if difference_c > 0 else 'colder'} than the "
                     f"average of {len(past)} earlier years."
                 )
-            dialogs.view_lines(
-                [
-                    text,
-                    f"Years compared: {len(past)}.",
-                    "Comparison data: Open-Meteo historical reanalysis.",
-                ]
-            )
+            if self.service.settings.report_style == "compact":
+                self._view_lines(
+                    [
+                        "Warmer or colder than usual",
+                        text.removesuffix("."),
+                        f"Years compared: {len(past)}",
+                        "Source: Open-Meteo historical reanalysis",
+                    ]
+                )
+            else:
+                self._view_lines(
+                    [
+                        text,
+                        f"Years compared: {len(past)}.",
+                        "Comparison data: Open-Meteo historical reanalysis.",
+                    ]
+                )
         except (DateQueryError, HttpError, ValueError) as error:
             return str(error)
         except Exception:
@@ -540,7 +929,7 @@ class WeatherUI:
             with dialogs.activity(message):
                 result = work(location)
             lines = result if isinstance(result, list) else [str(result)]
-            dialogs.view_lines(lines)
+            self._view_lines(lines)
         except HttpError as error:
             return str(error)
         except Exception:
@@ -565,10 +954,11 @@ class WeatherUI:
                 day,
                 self.service.primary.label if self.service.primary else "",
                 self.service.settings.temperature_unit,
+                report_style=self.service.settings.report_style,
             )
             if query.note or note:
                 lines = [text for text in (query.note, note) if text] + [""] + lines
-            dialogs.view_lines(lines)
+            self._view_lines(lines)
         except (DateQueryError, HttpError, ValueError) as error:
             return str(error)
         except Exception:
@@ -593,10 +983,11 @@ class WeatherUI:
                 target.month,
                 target.day,
                 self.service.settings.temperature_unit,
+                self.service.settings.report_style,
             )
             if query.note or note:
                 lines = [text for text in (query.note, note) if text] + [""] + lines
-            dialogs.view_lines(lines)
+            self._view_lines(lines)
         except (DateQueryError, HttpError, ValueError) as error:
             return str(error)
         except Exception:
@@ -616,8 +1007,12 @@ class WeatherUI:
             end = date_query.parse(end_text, today=date.today()).end
             with dialogs.activity("Loading date range"):
                 result = self.service.history_range(start, end)
-            dialogs.view_lines(
-                range_lines(result, self.service.settings.temperature_unit)
+            self._view_lines(
+                range_lines(
+                    result,
+                    self.service.settings.temperature_unit,
+                    self.service.settings.report_style,
+                )
             )
         except (DateQueryError, HttpError, ValueError) as error:
             return str(error)
@@ -629,11 +1024,11 @@ class WeatherUI:
     def provider_status(self) -> str | None:
         report = self.report or self.service.load_cached(self.service.primary)
         if report is not None:
-            dialogs.view_lines(source_lines(report) + self._platform_status_lines())
+            self._view_lines(source_lines(report) + self._platform_status_lines())
             return None
         status = self.service.store.load_provider_status()
         if status:
-            dialogs.view_lines(
+            self._view_lines(
                 [
                     f"Weather source: {status.get('report_source', 'unknown')}",
                     f"Weather status: {status.get('report_status', 'unknown')}",
@@ -645,7 +1040,7 @@ class WeatherUI:
                 ]
             )
             return None
-        dialogs.view_lines(
+        self._view_lines(
             ["No provider has been checked yet.", *self._platform_status_lines()]
         )
         return None
@@ -661,6 +1056,43 @@ class WeatherUI:
             ),
             "No background service is installed by this project.",
         ]
+
+    def _move_location_selection(
+        self,
+        direction: int,
+        menu: DynamicMenuDialog,
+    ) -> str:
+        visible = [
+            index
+            for index, item in enumerate(menu.menu)
+            if item.dependency is None or item.dependency()
+        ]
+        if not visible:
+            raise RuntimeError("The All Locations menu has no available entries.")
+        try:
+            current = visible.index(menu.selection)
+        except ValueError:
+            current = 0
+        menu.selection = visible[(current + direction) % len(visible)]
+        return menu.menu[menu.selection].get_title()
+
+    def _view_lines(self, lines: list[str] | str) -> None:
+        if self.help_directory is None:
+            raise RuntimeError("Quill Weather help is unavailable before the app starts.")
+        rendered_lines = lines.splitlines() if isinstance(lines, str) else lines
+        if not rendered_lines:
+            return
+        output_path = Path(script.getTemporaryDirectory()) / "quill-weather-output.txt"
+        output_path.write_text("\n".join(rendered_lines) + "\n", encoding="utf-8")
+        if os.environ.get("BTSIM_ACTIVE") == "1":
+            # The simulator's view_file shim does not implement app-specific help arguments.
+            dialogs.view_file(output_path)
+            return
+        dialogs.view_file(
+            output_path,
+            help_dir=self.help_directory,
+            help_topic="quill-weather",
+        )
 
     def _refresh(
         self,
@@ -736,7 +1168,9 @@ class WeatherUI:
             return
         alert = next((item for item in report.alerts if item.identifier == identifier), None)
         if alert is not None:
-            dialogs.view_lines(alert_detail_lines(alert))
+            self._view_lines(
+                alert_detail_lines(alert, self.service.settings.report_style)
+            )
 
     def _choose_location(
         self,

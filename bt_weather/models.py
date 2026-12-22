@@ -26,6 +26,7 @@ class WeatherLocation:
     longitude: float
     country_code: str = ""
     timezone: str = ""
+    zone_id: str = ""
 
     @property
     def label(self) -> str:
@@ -143,6 +144,7 @@ class WeatherReport:
 class LocationResult:
     locations: list[WeatherLocation] = field(default_factory=list)
     error: str = ""
+    attribution: str = ""
 
 
 def _optional_number(value: Any) -> float | None:

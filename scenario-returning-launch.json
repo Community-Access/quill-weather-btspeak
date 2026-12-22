@@ -24,8 +24,7 @@
   ],
   "expect": [
     {
-      "kind": "lines.viewed",
-      "contains": "Quill Weather 0.2"
+      "kind": "file.viewed"
     },
     {
       "kind": "app.context.exited",

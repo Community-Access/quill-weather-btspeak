@@ -10,6 +10,8 @@ Quill Weather for BT Speak is a native BT Code application for:
 - reading hourly and daily forecasts;
 - reviewing active National Weather Service alerts in supported U.S. locations;
 - reviewing Environment and Climate Change Canada alerts in supported Canadian locations;
+- browsing active alerts by U.S. region/state, Canada, Norway, MeteoAlarm country, or searched
+  location;
 - hearing a distinct cue and spoken alert for a newly encountered alert while the app is open;
 - choosing units and forecast lengths;
 - comparing past dates, same dates across years, and date ranges;
@@ -42,6 +44,7 @@ The main menu contains:
 - Provider Status
 
 Press Enter or Dot 8 to activate the selected row. Press Z-Chord or Escape to leave the current menu level.
+Press H-Chord anywhere in Quill Weather for detailed help about the app and its navigation.
 
 ## What's New and Release Notes
 
@@ -53,16 +56,22 @@ review the current or historical release notes.
 ## Add a location
 
 1. Choose Locations.
-2. Choose Add Location.
-3. Type a city, place, or postal code.
-4. Choose from the returned locations.
+2. Choose Add Location to search, or Browse Countries to use the bundled offline city list.
+3. Search with a city, address, postal code, latitude/longitude, or a U.S. NWS forecast-zone
+   or county code such as `MDZ013` or `MDC031`.
+4. If several search results are returned, choose the intended place. A single result is
+   saved directly. Browse Countries asks for a country and then a city.
 5. The first saved place becomes the default automatically. Adding later places does not
    change the current default.
 
-To change the default, open Locations and select the saved place to use. The app confirms
-whether the default changed when a new place is saved.
+An already-saved place is identified instead of being added a second time. To change the
+default, open Locations and select the saved place to use.
 
-If Open-Meteo cannot match a phrase such as a full city and state together, the app retries with a simpler city-name query. A response with no matching places is reported as no match, not as a network failure.
+Location search first uses OpenStreetMap's Nominatim search, then falls back to Open-Meteo
+when no place is found or Nominatim is unavailable. A five-digit U.S. ZIP can also use
+Zippopotam.us when no matching U.S. postal result is returned. Searches are user-initiated,
+rate-limited, and cached privately; the result identifies its location source. Nominatim
+results credit OpenStreetMap contributors.
 
 Choose Use Current Location to ask BTSpeak geolocation for a location. This is based on the
 device's public network address, is cached, and is not GPS. Review the returned city before
@@ -73,6 +82,11 @@ using it as the default.
 Choose All Locations to open a menu with Read All Summaries and one action for each saved
 location. Read All Summaries preserves the combined report. Choose a location to read its
 full weather summary directly; the selected location is not made the default.
+
+In the All Locations menu, dots 3-5-6-Chord selects the next entry and dots 2-3-6-Chord
+selects the previous entry. The list wraps at either end. Press Enter or Dot 8 to open the
+selected summary or location. H-Chord opens Quill Weather help from the menu and from report
+viewers; the weather output itself is plain text, not spoken Markdown.
 
 ## Current Weather
 
@@ -118,6 +132,26 @@ Select an alert and press Enter to read:
 - source.
 
 The source's authoritative wording is preserved.
+
+## Browse Alerts
+
+Choose Browse Alerts for on-demand regional results:
+
+- all U.S. NWS regions or a selected U.S. state/territory;
+- Canada through Environment and Climate Change Canada;
+- Norway through MET Norway;
+- a country-wide MeteoAlarm feed;
+- a searched location, using the available point provider or country feed.
+
+Browser filters for severity, hazard category, specific event, and text are independent from
+saved alert-watch settings. Choose Hazard Summary to hear per-event alert counts, affected
+areas, and the earliest known expiry. Use Save these browser-filter defaults to remember the
+filter choices separately from alert monitoring settings. Select an alert to open provider
+details where available. Results identify the provider, coverage, status, and checked time.
+Previously checked regional and point results are labeled stale and retain their original
+checked time if refresh fails. MeteoAlarm alerts cover the selected country, may be delayed,
+and include the provider's disclaimer and national issuer attribution; they are not
+location-specific.
 
 ## Alert sound and announcement
 
@@ -205,6 +239,9 @@ The Locations menu lets you:
 - see which location is default.
 
 Deletion requires confirmation and defaults to No.
+
+With a saved place selected in Locations, dots 3-5-6-Chord moves it down one position and
+dots 2-3-6-Chord moves it up. Reordering does not change the default location.
 
 ## Settings
 
