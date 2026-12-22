@@ -26,7 +26,7 @@ from bt_weather.extras import (
 from bt_weather.fixtures import FixtureHistoryProvider, FixtureWeatherProvider
 from bt_weather.history import parse_past_day
 from bt_weather.history_render import past_day_lines, range_lines, same_date_lines
-from bt_weather.http import HttpError
+from bt_weather.http import HttpError, HttpResponseTooLarge, get_json
 from bt_weather.models import (
     AlertStatus,
     ReportStatus,
@@ -856,6 +856,106 @@ def test_nws_alert_browser_follows_only_same_host_pages(monkeypatch, tmp_path) -
     assert result.status == "partial"
     assert "Some alert pages" in result.note
     assert result.alerts[0].instruction == "Move to higher ground."
+
+
+def test_oversized_http_response_remains_a_bounded_failure(monkeypatch) -> None:
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, size):
+            assert size == 2_000_001
+            return b"x" * size
+
+    monkeypatch.setattr("bt_weather.http.urllib.request.urlopen", lambda *_args, **_kwargs: Response())
+    with pytest.raises(HttpResponseTooLarge, match="response is too large"):
+        get_json("https://api.weather.gov/alerts/active")
+
+
+def test_nationwide_alerts_split_oversized_results_and_deduplicate(monkeypatch, tmp_path) -> None:
+    from urllib.parse import parse_qs, urlsplit
+
+    calls = []
+
+    def get_json(url):
+        query = parse_qs(urlsplit(url).query)
+        calls.append(query)
+        severity = query.get("severity", [""])[0]
+        region = query.get("region_type", [""])[0]
+        if not severity or (severity == "Moderate" and not region):
+            raise HttpResponseTooLarge()
+        identifier = "shared" if severity == "Moderate" else severity
+        return {
+            "features": [{
+                "id": identifier,
+                "properties": {
+                    "event": "Flood Warning",
+                    "severity": severity.title(),
+                    "expires": "2999-01-01T00:00:00Z",
+                },
+            }]
+        }
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_json", get_json)
+    result = AlertBrowser(tmp_path).browse("nws")
+
+    assert result.status == "current"
+    assert len(result.alerts) == 5
+    assert [alert.identifier for alert in result.alerts].count("shared") == 1
+    assert {q.get("region_type", [""])[0] for q in calls} == {"", "land", "marine"}
+    assert {q.get("severity", [""])[0] for q in calls} == {
+        "", "Extreme", "Severe", "Moderate", "Minor", "Unknown",
+    }
+
+
+def test_nationwide_partition_failure_does_not_claim_complete_results(monkeypatch, tmp_path) -> None:
+    from urllib.parse import parse_qs, urlsplit
+
+    def get_json(url):
+        query = parse_qs(urlsplit(url).query)
+        if "severity" not in query:
+            raise HttpResponseTooLarge()
+        if query["severity"] == ["Severe"]:
+            raise HttpError("The provider timed out.")
+        return {"features": []}
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_json", get_json)
+    with pytest.raises(HttpError, match="timed out"):
+        AlertBrowser(tmp_path).browse("nws")
+
+
+def test_nationwide_unsplittable_response_explains_fallback(monkeypatch, tmp_path) -> None:
+    def get_json(_url):
+        raise HttpResponseTooLarge()
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_json", get_json)
+    with pytest.raises(HttpError, match="Choose a U.S. state or territory"):
+        AlertBrowser(tmp_path).browse("nws")
+
+
+def test_nationwide_partition_limit_is_labeled_partial(monkeypatch, tmp_path) -> None:
+    from urllib.parse import parse_qs, urlsplit
+
+    def get_json(url):
+        query = parse_qs(urlsplit(url).query)
+        if "severity" not in query:
+            raise HttpResponseTooLarge()
+        severity = query["severity"][0]
+        return {"features": [{
+            "id": severity,
+            "properties": {"event": "Flood Warning", "expires": "2999-01-01T00:00:00Z"},
+        }]}
+
+    monkeypatch.setattr("bt_weather.alert_browser.get_json", get_json)
+    monkeypatch.setattr("bt_weather.alert_browser._MAX_ALERTS", 2)
+    result = AlertBrowser(tmp_path).browse("nws")
+
+    assert result.status == "partial"
+    assert len(result.alerts) == 2
+    assert "limited" in result.note
 
 
 def test_canadian_regional_browser_includes_unlocated_polygon_alerts(monkeypatch, tmp_path) -> None:

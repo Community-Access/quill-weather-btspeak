@@ -22,6 +22,11 @@ class HttpError(RuntimeError):
         self.temporary = temporary
 
 
+class HttpResponseTooLarge(HttpError):
+    def __init__(self) -> None:
+        super().__init__("The provider response is too large.", temporary=False)
+
+
 def get_bytes(
     url: str,
     *,
@@ -40,7 +45,7 @@ def get_bytes(
         with urllib.request.urlopen(request, timeout=timeout) as response:
             data = response.read(max_bytes + 1)
             if len(data) > max_bytes:
-                raise HttpError("The provider response is too large.", temporary=False)
+                raise HttpResponseTooLarge()
             return data
     except urllib.error.HTTPError as error:
         permanent = 400 <= error.code < 500 and error.code != 429

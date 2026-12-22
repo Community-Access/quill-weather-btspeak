@@ -2,9 +2,9 @@
 
 ## Status
 
-The local source version is 1.0. This guide describes the submission workflow; it does not
-claim that the current source has been copied to a BT Speak, device-tested, or submitted to
-the Code Store. Complete device testing and device-side packaging checks before submission.
+The source version is 1.0. The weather code and nationwide alert fix have been deployed to
+a BT Speak, and a live nationwide alert request succeeded there. A full device UI walkthrough,
+device-side packaging checks, and Code Store review remain separate from the GitHub release.
 
 The wheel must contain exactly:
 
@@ -135,7 +135,8 @@ Use BT Code rather than a direct PC upload:
 1. Open BT Code.
 2. Choose My Projects.
 3. Choose `quill-weather`.
-4. Open Project Options.
+4. In the project's main file list, press M-Chord to open the Project Menu. On older
+   versions of BT Code, choose Project Options from the file list instead.
 5. Choose Send to Code Store.
 6. Confirm submission.
 7. Enter the author name and support email address.

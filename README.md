@@ -92,7 +92,7 @@ The lists below separate the original feature set from the additions in 0.2 and 
 ### 1.0 — Alert browsing and report parity
 
 - Browse active alerts by U.S. region or state, Canada, Norway, MeteoAlarm country, or a
-- searched place. Filter independent browser results by severity, hazard category, event,
+  searched place. Filter independent browser results by severity, hazard category, event,
   and text; optionally save browser-only filter defaults and open a hazard summary.
 - Open provider alert details and review the source, coverage, status, and checked time.
   Regional and point-alert browser results retain their original checked time when shown as
@@ -108,8 +108,9 @@ The lists below separate the original feature set from the additions in 0.2 and 
 - Use compact labeled output consistently across current, hourly, daily, historical,
   alert, and additional-weather reports.
 
-Version 1.0 is the current local source version. GitHub synchronization, device testing,
-and Code Store checks/submission are not represented as complete by this source tree.
+Version 1.0 is available as a GitHub source release. The nationwide alert fix was
+checked on a BT Speak; a full physical-device walkthrough and Code Store review remain
+separate from the GitHub release.
 
 ## Current limitations
 
