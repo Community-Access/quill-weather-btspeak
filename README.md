@@ -22,6 +22,7 @@ The complete BTSpeak-specific documentation is in [docs](./docs):
 - [Release notes](./docs/RELEASE-NOTES.md)
 - [Accessibility guide](./docs/ACCESSIBILITY.md)
 - [Feature parity](./docs/FEATURE-PARITY.md)
+- [1.0.1 change review](./docs/PARITY-1.0.1.md)
 - [Test plan](./docs/TEST-PLAN.md)
 - [Privacy and safety](./docs/PRIVACY-AND-SAFETY.md)
 - [Technical architecture](./docs/ARCHITECTURE.md)
@@ -31,7 +32,7 @@ The complete BTSpeak-specific documentation is in [docs](./docs):
 
 ## Features by release
 
-The lists below separate the original feature set from the additions in 0.2 and 1.0.
+The lists below separate the original feature set from the additions in 0.2, 1.0, and 1.0.1.
 
 ### 0.1 — Initial feature set
 
@@ -108,9 +109,23 @@ The lists below separate the original feature set from the additions in 0.2 and 
 - Use compact labeled output consistently across current, hourly, daily, historical,
   alert, and additional-weather reports.
 
-Version 1.0 is available as a GitHub source release. The nationwide alert fix was
-checked on a BT Speak; a full physical-device walkthrough and Code Store review remain
-separate from the GitHub release.
+### 1.0.1 — Recent Rain and better station readings
+
+- More Weather > Recent Rain gives NOAA's 24-hour precipitation estimates for a place in the
+  contiguous United States, each line starting with "Gauge-informed NOAA MRMS estimate" or
+  "Radar-only NOAA MRMS estimate", followed by up to three nearby CoCoRaHS volunteer gauges.
+- Amounts are liquid-equivalent precipitation (rain plus melted snow and ice). A dry day is
+  "no measurable precipitation"; "unavailable" is used only when NOAA could not answer.
+  Volunteer gauges report new snowfall separately, and "not reported" never means none fell.
+- Recent Rain Details lists coordinates, products, valid times, and raw values, and can show
+  the 24 hours ending at midnight, 7 AM, or 10 AM local time.
+- Latest Station Reading chooses among up to four nearby NWS stations by distance and height,
+  prefers a reading from the last hour, and names the station, its distance, and its
+  elevation. With no usable reading it says current conditions are temporarily unavailable.
+
+Version 1.0.1 is a GitHub source release. It passed the automated tests and the simulator
+scenario; a full physical-device walkthrough and Code Store review remain separate from the
+GitHub release.
 
 ## Current limitations
 
@@ -195,7 +210,7 @@ The built project has no third-party dependencies; Open-Meteo, geocoding, and NW
 Use this for:
 
 - local testing;
-- the 1.0 application;
+- the 1.0.1 application;
 - Code Store distribution;
 - source-visible user projects;
 - sandbox-safe UI/network/data behavior.

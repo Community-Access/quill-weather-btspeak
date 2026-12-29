@@ -39,7 +39,14 @@ The app contacts:
 - Environment and Climate Change Canada alerts for covered Canadian areas;
 - MET Norway alert feeds and point alerts for Norway;
 - EUMETNET MeteoAlarm country feeds for the countries listed in Browse Alerts;
-- BTSpeak geolocation for the public-IP current-location action.
+- BTSpeak geolocation for the public-IP current-location action;
+- for Recent Rain only: NOAA's MRMS image service (`mapservices.weather.noaa.gov`) and the
+  Microsoft Planetary Computer copy of NOAA's gauge-informed MRMS estimate
+  (`planetarycomputer.microsoft.com`), which receive the default location's coordinates;
+  and CoCoRaHS (`data.cocorahs.org`), which receives only the two-letter U.S. state and a
+  two-day date range, never the coordinates;
+- for Latest Station Reading: the Open-Meteo elevation service, which receives the default
+  location's coordinates to compare the station's height with the place's.
 
 The user-entered place, address, or postal query is sent to OpenStreetMap Nominatim first and
 to Open-Meteo geocoding if no place is found or Nominatim is unavailable. Five-digit U.S.

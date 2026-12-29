@@ -60,6 +60,12 @@ Settings includes temperature and wind units, hourly and daily forecast lengths,
 
 Weather History accepts a past date such as "yesterday" or "3 months ago", a month and day to compare across years, or a date range. More Weather provides additional on-demand sources. Their coverage depends on the selected location and each source; the result explains when a source cannot provide data.
 
+## Recent Rain and station readings
+
+More Weather > Recent Rain gives NOAA's precipitation estimates for the last 24 hours in the contiguous United States. Each estimate line starts with "Gauge-informed NOAA MRMS estimate" or "Radar-only NOAA MRMS estimate". Amounts are liquid-equivalent precipitation: rain plus melted snow and ice. Nearby CoCoRaHS volunteer gauges follow, each with its total and new snowfall; "not reported" never means it did not snow. Recent Rain Details asks for a 24-hour window ending now, or at 12 AM, 7 AM, or 10 AM local time, and lists the products, times, and raw values.
+
+Latest Station Reading uses the nearby National Weather Service station that best suits your place, by distance and height, with a reading from the last hour. It names the station, its distance, and its elevation, and says when a reading is old.
+
 ## What's New and Release Notes
 
 What's New appears once after an app version changes. Choose Release Notes from the main menu to review the current or a previous version.

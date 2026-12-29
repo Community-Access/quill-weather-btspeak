@@ -54,6 +54,7 @@ Keyless, on-demand data:
 - Weather Around Me;
 - pollen and marine conditions;
 - NWS station, AFD, and HWO products;
+- Recent Rain, delegated to `recent_rain.py`;
 - SPC severe-storm geometry;
 - NHC tropical storms.
 

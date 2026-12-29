@@ -41,7 +41,7 @@ from bt_weather.providers import (
     parse_forecast,
     parse_nominatim_locations,
 )
-from bt_weather.release_notes import RELEASE_NOTES, release_note_lines
+from bt_weather.release_notes import RELEASE_NOTES, release_note_lines, release_versions
 from bt_weather.render import (
     alert_summary_lines,
     current_report_lines,
@@ -198,7 +198,14 @@ def test_current_version_is_in_the_release_history() -> None:
     assert release_note_lines("0.1")[0] == "Quill Weather 0.1"
     initial_notes = "\n".join(release_note_lines("0.1")).casefold()
     previous_notes = "\n".join(release_note_lines("0.2")).casefold()
-    current_notes = "\n".join(release_note_lines(__version__)).casefold()
+    current_notes = "\n".join(release_note_lines("1.0")).casefold()
+    patch_notes = "\n".join(release_note_lines(__version__)).casefold()
+    assert __version__ == "1.0.1"
+    assert release_versions()[0] == __version__
+    assert "recent rain" in patch_notes
+    assert "gauge-informed noaa mrms estimate" in patch_notes
+    assert "liquid-equivalent precipitation" in patch_notes
+    assert "latest station reading" in patch_notes
     assert "combined all locations report" in initial_notes
     assert "dots 3-5-6" not in initial_notes
     assert "dots 3-5-6" in previous_notes

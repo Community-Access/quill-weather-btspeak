@@ -2,10 +2,12 @@
 
 ## Scope
 
-This table compares the Quill Weather 3.2.0 upstream source baseline with the native BT Speak
-1.0 project. Windows-only surfaces are intentionally replaced or omitted rather than simulated.
+This table compares the Quill Weather 3.2.4 (build 3) upstream source baseline with the
+native BT Speak 1.0.1 project. Windows-only surfaces are intentionally replaced or omitted
+rather than simulated. The change-by-change review for 1.0.1 is in
+[PARITY-1.0.1.md](./PARITY-1.0.1.md).
 
-| Feature | Quill Weather | BT Speak 1.0 | Notes |
+| Feature | Quill Weather | BT Speak 1.0.1 | Notes |
 | --- | --- | --- | --- |
 | Current conditions | Yes | Yes | Open-Meteo |
 | Hourly forecast | Yes | Yes | 1-48 hours |
@@ -51,6 +53,11 @@ This table compares the Quill Weather 3.2.0 upstream source baseline with the na
 | Date-range history | Yes | Yes | Maximum 366 days |
 | Pollen | Yes | Yes | Europe coverage |
 | Marine conditions | Yes | Yes | Open-Meteo marine grid |
+| Recent Rain (NOAA MRMS estimates) | Yes | Yes | Contiguous U.S.; gauge-informed Pass 2 and radar-only 1- and 24-hour estimates; product named first on every line; liquid-equivalent wording (1.0.1) |
+| Recent Rain Details | Yes | Yes | Coordinates, products, raster IDs, valid times, raw values; latest, 12 AM, 7 AM, or 10 AM local window (1.0.1) |
+| Nearby volunteer gauges (CoCoRaHS) | Yes | Yes | Up to three within about 25 miles; total and new snowfall separately; state-level request only (1.0.1) |
+| Representative NWS station | Yes | Yes | Up to four stations weighed by distance and height; fresh reading preferred; station, distance, and elevation named (1.0.1). Windows uses it for Current conditions; BT uses it for Latest Station Reading |
+| Next hour (15-minute) forecast | Yes | No | BT has no next-hour view; the 3.2.3 clock-time wording has nothing to apply to |
 | Forecast discussion | Yes | Yes | NWS AFD |
 | Hazardous Weather Outlook | Yes | Yes | NWS HWO when issued |
 | Severe/tropical outlook | Yes | Yes | SPC and NHC |
@@ -65,6 +72,15 @@ This table compares the Quill Weather 3.2.0 upstream source baseline with the na
 | Portable backup | Yes | Partial | Atomic JSON; no UI import/export |
 | Windows tray | Yes | Not applicable | Windows only |
 | Desktop GUI | Yes | Not in scope | Native BT UI is the product |
+
+## What is added in 1.0.1
+
+- Recent Rain and Recent Rain Details in More Weather, with the Windows 3.2.4 build 3 wording
+  ("Gauge-informed NOAA MRMS estimate" / "Radar-only NOAA MRMS estimate" line starts,
+  liquid-equivalent precipitation, three distinct outcomes, millimeter radar pixels);
+- nearby CoCoRaHS volunteer gauges with separate new-snowfall reporting and a source line;
+- representative NWS station selection and the station distance/elevation source line in
+  Latest Station Reading.
 
 ## What is implemented for 1.0
 

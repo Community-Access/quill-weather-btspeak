@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quill-weather"
-version = "1.0"
+version = "1.0.1"
 description = "Accessible BT Speak weather with forecasts, alerts, history, nearby conditions, storm outlooks, and app-local help."
 requires-python = ">=3.11"
 dependencies = []

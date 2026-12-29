@@ -3,13 +3,24 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from bt_weather.alert_sources import geometry_contains
 from bt_weather.http import HttpError, get_json, query_url
 from bt_weather.models import WeatherLocation
+from bt_weather.recent_rain import recent_rain_detail_lines, recent_rain_lines
+from bt_weather.stations import (
+    Station,
+    observation_source_line,
+    select_reading,
+    stations_from_json,
+    terrain_elevation,
+)
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+ELEVATION_URL = "https://api.open-meteo.com/v1/elevation"
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 MARINE_URL = "https://marine-api.open-meteo.com/v1/marine"
 NWS_URL = "https://api.weather.gov"
@@ -118,6 +129,16 @@ class NwsReading:
     wind_degrees: float | None = None
     humidity: float | None = None
     observed_at: str = ""
+    station_id: str = ""
+    distance_km: float | None = None
+    elevation_m: float | None = None
+    location_elevation_m: float | None = None
+
+    @property
+    def usable(self) -> bool:
+        return bool(self.description) or any(
+            value is not None for value in (self.temperature_c, self.wind_kmh, self.humidity)
+        )
 
 
 @dataclass(slots=True)
@@ -238,6 +259,7 @@ class KeylessExtrasProvider:
         location: WeatherLocation,
         *,
         compact: bool = False,
+        metric: bool = False,
     ) -> str:
         if not _is_united_states(location.latitude, location.longitude):
             if compact:
@@ -247,18 +269,48 @@ class KeylessExtrasProvider:
         stations_url = str(point.get("properties", {}).get("observationStations", ""))
         if not stations_url:
             raise HttpError("The National Weather Service did not provide nearby stations.")
-        listing = get_json(stations_url)
-        for feature in (listing.get("features", []) if isinstance(listing, dict) else [])[:4]:
-            props = feature.get("properties") if isinstance(feature, dict) else None
-            if not isinstance(props, dict) or not props.get("stationIdentifier"):
-                continue
-            station = str(props["stationIdentifier"])
-            name = str(props.get("name", ""))
-            raw = get_json(f"{NWS_URL}/stations/{station}/observations/latest")
-            reading = parse_station(raw, name, station)
-            if reading.temperature_c is not None:
-                return station_text(reading, compact=compact)
-        return "Nearby National Weather Service stations did not provide a usable reading just now."
+        stations = stations_from_json(get_json(stations_url), location.latitude, location.longitude)
+        elevation = terrain_estimate(location) if stations else None
+
+        def read(station: Station) -> NwsReading | None:
+            try:
+                raw = get_json(
+                    f"{NWS_URL}/stations/{station.identifier}/observations/latest",
+                    timeout=6,
+                )
+            except HttpError:
+                return None
+            reading = parse_station(raw, station.name, station.identifier)
+            if not reading.usable:
+                return None
+            reading.station_id = station.identifier
+            reading.distance_km = station.distance_km
+            reading.elevation_m = station.elevation_m
+            reading.location_elevation_m = elevation
+            return reading
+
+        chosen = select_reading(
+            stations,
+            elevation,
+            read,
+            observed_at=lambda reading: reading.observed_at,
+            has_temperature=lambda reading: reading.temperature_c is not None,
+        )
+        if chosen is None:
+            return "Current conditions are temporarily unavailable: no usable station observation."
+        return station_text(chosen, compact=compact, metric=metric, time_zone=location.timezone)
+
+    def recent_rain(self, location: WeatherLocation, *, metric: bool = False) -> list[str]:
+        return recent_rain_lines(location, inches=not metric)
+
+    def recent_rain_details(
+        self,
+        location: WeatherLocation,
+        *,
+        metric: bool = False,
+        end_hour: int | None = None,
+    ) -> list[str]:
+        return recent_rain_detail_lines(location, inches=not metric, end_hour=end_hour)
 
     def tropical_storms(
         self,
@@ -694,11 +746,34 @@ def _speed_kmh(value: float | None, unit: str) -> float | None:
     return value * 3.6 if "m_s" in unit else value
 
 
-def station_text(reading: NwsReading, *, compact: bool = False) -> str:
+def station_text(
+    reading: NwsReading,
+    *,
+    compact: bool = False,
+    metric: bool = False,
+    time_zone: str = "",
+    now: datetime | None = None,
+) -> str:
+    source = (
+        observation_source_line(
+            station_id=reading.station_id,
+            station_name="" if reading.station == reading.station_id else reading.station,
+            observed_at=reading.observed_at,
+            distance_km=reading.distance_km,
+            station_elevation_m=reading.elevation_m,
+            location_elevation_m=reading.location_elevation_m,
+            metric=metric,
+            observed_when=friendly_observed(reading.observed_at, time_zone),
+            now=now,
+        )
+        if reading.station_id
+        else ""
+    )
     lead = f"Right now at {reading.station}" if reading.station else "Right now at the nearest station"
     if reading.temperature_c is None:
         result = lead + " no usable temperature was reported just now."
-        return result if reading.wind_kmh is not None else result + " Wind was not reported."
+        result = result if reading.wind_kmh is not None else result + " Wind was not reported."
+        return f"{result}\n{source}" if source else result
     if compact:
         lines = [f"Station: {reading.station or 'nearest station'}"]
         lines.append(
@@ -716,7 +791,9 @@ def station_text(reading: NwsReading, *, compact: bool = False) -> str:
             lines.append(f"Gust: {round(reading.gust_kmh / 1.609344)} miles per hour")
         if reading.humidity is not None:
             lines.append(f"Humidity: {round(reading.humidity)} percent")
-        if reading.observed_at:
+        if source:
+            lines.append(f"Source: {source}")
+        elif reading.observed_at:
             lines.append(f"Observed: {reading.observed_at}")
         return "\n".join(lines)
     pieces = [f"{round(reading.temperature_c * 9 / 5 + 32)} degrees Fahrenheit"]
@@ -729,9 +806,44 @@ def station_text(reading: NwsReading, *, compact: bool = False) -> str:
     else:
         pieces.append("wind not reported")
     sentence = lead + ": " + ", ".join(pieces) + "."
-    if reading.observed_at:
+    if source:
+        sentence += "\n" + source
+    elif reading.observed_at:
         sentence += f" Observed {reading.observed_at}."
     return sentence
+
+
+def friendly_observed(observed_at: str, time_zone: str = "") -> str:
+    """'December 27 at 2:08 PM' in the place's time zone (else the device's), or ''."""
+    try:
+        moment = datetime.fromisoformat(observed_at)
+    except (AttributeError, ValueError):
+        return ""
+    if moment.tzinfo is None:
+        return ""
+    try:
+        local = moment.astimezone(ZoneInfo(time_zone)) if time_zone else moment.astimezone()
+    except (ZoneInfoNotFoundError, ValueError):
+        local = moment.astimezone()
+    return f"{local:%B} {local.day} at {local.hour % 12 or 12}:{local:%M} {'AM' if local.hour < 12 else 'PM'}"
+
+
+def terrain_estimate(location: WeatherLocation) -> float | None:
+    """Open-Meteo's terrain height for the place, in metres; None when unknown."""
+    try:
+        raw = get_json(
+            query_url(
+                ELEVATION_URL,
+                {"latitude": f"{location.latitude:.4f}", "longitude": f"{location.longitude:.4f}"},
+            ),
+            timeout=6,
+        )
+    except HttpError:
+        return None
+    values = raw.get("elevation") if isinstance(raw, dict) else None
+    if not isinstance(values, list) or len(values) != 1:
+        return None
+    return terrain_elevation(values[0])
 
 
 def parse_storms(raw: object) -> list[TropicalStorm]:

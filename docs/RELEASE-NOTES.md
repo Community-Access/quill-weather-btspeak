@@ -1,5 +1,42 @@
 # Quill Weather for BT Speak Release Notes
 
+## 1.0.1 — Recent Rain and better station readings
+
+This release brings the BT Speak app up to date with the rain and station changes in
+Quill Weather for Windows 3.2.1 through 3.2.4.
+
+### New
+
+- More Weather has a new Recent Rain item. For a place in the contiguous United States it
+  tells you how much precipitation NOAA estimates fell in the last 24 hours, and lists up to
+  three nearby CoCoRaHS volunteer rain gauges with what each one measured.
+- Every Recent Rain line starts with the estimate it comes from, "Gauge-informed NOAA MRMS
+  estimate" or "Radar-only NOAA MRMS estimate", so one line heard on its own still says
+  which it is.
+- Recent Rain says liquid-equivalent precipitation, which is rain plus melted snow and ice,
+  because it may not have been rain. A dry day is "no measurable precipitation", and
+  "unavailable" is used only when NOAA could not be reached or has no estimate for your
+  spot.
+- Volunteer gauges give new snowfall separately. "Not reported" never means it did not
+  snow.
+- Recent Rain Details lists the coordinates, products, valid times and raw values, and can
+  show the 24 hours ending at midnight, 7 AM or 10 AM local time.
+
+### Changed
+
+- Latest Station Reading now looks at up to four nearby National Weather Service stations
+  and uses the one that best suits your place, weighing distance and height, with a reading
+  from the last hour. It says which station measured, how far away it is and how high it
+  is, and tells you when a reading is old.
+- When no nearby station has a usable reading, you hear "Current conditions are temporarily
+  unavailable: no usable station observation." instead of an empty reading.
+
+### Distribution status
+
+Version 1.0.1 is a GitHub source release. It has passed the automated tests and the
+simulator scenario on Windows. A physical BT Speak walkthrough, the device-side Code Store
+checks, and Code Store review are separate from the GitHub release.
+
 ## 1.0 — Alert browsing and report parity
 
 ### New
@@ -26,7 +63,7 @@
 
 ### Distribution status
 
-Version 1.0 is available as a GitHub source release. The nationwide alert fix was deployed
+Version 1.0 was released as a GitHub source release. The nationwide alert fix was deployed
 and checked on a BT Speak. A full physical-device UI walkthrough, Code Store checks, and
 Code Store review remain separate from the GitHub release.
 
