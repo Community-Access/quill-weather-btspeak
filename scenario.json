@@ -97,6 +97,34 @@
     },
     {
       "kind": "menu",
+      "action": "shortcut",
+      "value": "n"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "r"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
+      "action": "shortcut",
+      "value": "d"
+    },
+    {
+      "kind": "choice",
+      "value": "7 AM local"
+    },
+    {
+      "kind": "view"
+    },
+    {
+      "kind": "menu",
       "action": "cancel"
     },
     {

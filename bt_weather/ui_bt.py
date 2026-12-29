@@ -18,6 +18,7 @@ from bt_weather import (
     alert_sound,
     date_query,
     place_catalog,
+    recent_rain,
 )
 from bt_weather.alert_browser import AlertBrowser, AlertBrowserResult
 from bt_weather.date_query import DateQueryError
@@ -777,6 +778,8 @@ class WeatherUI:
             [
                 DynamicMenuItem("Weather Around Me", shortcut="a", action=self.weather_around),
                 DynamicMenuItem("Latest Station Reading", shortcut="n", action=self.station_reading),
+                DynamicMenuItem("Recent Rain", shortcut="r", action=self.recent_rain),
+                DynamicMenuItem("Recent Rain Details", shortcut="d", action=self.recent_rain_details),
                 DynamicMenuItem("Forecast Discussion", shortcut="f", action=self.forecast_discussion),
                 DynamicMenuItem("Hazardous Weather Outlook", shortcut="h", action=self.hazardous_outlook),
                 DynamicMenuItem("Pollen", shortcut="p", action=self.pollen),
@@ -812,6 +815,35 @@ class WeatherUI:
             lambda location: self.extras.latest_station(
                 location,
                 compact=self.service.settings.report_style == "compact",
+                metric=self.service.settings.temperature_unit == "C",
+            ),
+        )
+
+    def recent_rain(self) -> str | None:
+        return self._extra_lines(
+            "Checking recent rain",
+            lambda location: self.extras.recent_rain(
+                location,
+                metric=self.service.settings.temperature_unit == "C",
+            ),
+        )
+
+    def recent_rain_details(self) -> str | None:
+        if self.service.primary is None:
+            return "Add a location first."
+        window = dialogs.request_choice(
+            dict(recent_rain.WINDOW_CHOICES),
+            "Choose the end of the 24-hour window, in the location's local time",
+        )
+        if window is None:
+            return "Recent rain details canceled."
+        end_hour = None if window.key == "latest" else int(window.key)
+        return self._extra_lines(
+            "Checking recent rain details",
+            lambda location: self.extras.recent_rain_details(
+                location,
+                metric=self.service.settings.temperature_unit == "C",
+                end_hour=end_hour,
             ),
         )
 

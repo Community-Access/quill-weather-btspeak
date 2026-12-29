@@ -246,13 +246,47 @@ class FixtureExtrasProvider:
         name = "Area Forecast Discussion" if code == "AFD" else "Hazardous Weather Outlook"
         return f"{name} from the National Weather Service office TWC.\n\nFixture product text."
 
-    def latest_station(self, location, *, compact=False):
+    def latest_station(self, location, *, compact=False, metric=False):
+        source = "Observed at Tucson International Airport (KTUS) (National Weather Service). " + (
+            "About 9.8 kilometers from the selected location. Station elevation 777 meters."
+            if metric
+            else "About 6.1 miles from the selected location. Station elevation 2,549 feet."
+        )
         if compact:
             return (
-                "Station: Tucson\nTemperature: 76 degrees Fahrenheit\n"
-                "Condition: partly cloudy\nWind: southwest, 12 miles per hour"
+                "Station: Tucson International Airport\nTemperature: 76 degrees Fahrenheit\n"
+                "Condition: partly cloudy\nWind: southwest, 12 miles per hour\n"
+                f"Source: {source}"
             )
-        return "Right now at Tucson: 76 degrees Fahrenheit and partly cloudy, wind southwest 12 miles per hour."
+        return (
+            "Right now at Tucson International Airport: 76 degrees Fahrenheit, partly cloudy, "
+            f"wind southwest 12 miles per hour.\n{source}"
+        )
+
+    def recent_rain(self, location, *, metric=False):
+        amount = "1.1 millimeters" if metric else "0.04 inches"
+        return [
+            f"{location.label}.",
+            (f"Gauge-informed NOAA MRMS estimate: about {amount} of liquid-equivalent "
+            "precipitation in the 24 hours ending 5:00 AM Mountain time on December 28, 2026."),
+            ("Radar-only NOAA MRMS estimate, hour ending 6:00 AM Mountain time on December 28, 2026: "
+            "no measurable precipitation estimated."),
+            ("Radar-only NOAA MRMS estimate, 24 hours ending 6:00 AM Mountain time on December 28, 2026: "
+            f"{amount} of liquid-equivalent precipitation."),
+            "Precipitation type is not available from these estimates; snowfall depth is unknown.",
+            ("Sources: NOAA's gauge-informed estimate and NOAA radar estimates. "
+            "Estimates, not forecasts."),
+        ]
+
+    def recent_rain_details(self, location, *, metric=False, end_hour=None):
+        return [
+            f"Resolved place: {location.label}",
+            "Coordinate basis: Resolved place coordinate",
+            f"Sampled coordinates: {location.latitude:.6f}, {location.longitude:.6f}",
+            "Source: NOAA MRMS Multi-Sensor QPE 24-Hour Pass 2",
+            "Gauge-informed raw value: 1.100000 millimeters",
+            "Gauge-informed displayed value: " + ("1.1 millimeters" if metric else "0.04 inches"),
+        ]
 
     def tropical_storms(self, location, *, compact=False):
         if compact:
