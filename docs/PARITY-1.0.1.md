@@ -81,7 +81,7 @@ Each change is one of:
   change. It would be a new feature, not a parity fix.
 - **Copy Rain Details.** BT reads Rain Details in its standard text viewer; there is no
   clipboard surface to match.
-- **Station temperature and wind units.** Latest Station Reading still reads temperature in
-  Fahrenheit and wind in miles per hour, as it did in 1.0. The new distance and height lines
-  follow the temperature unit, as Windows does. Converting the station's temperature and wind
-  is a separate BT fix.
+- **Station temperature and wind units.** In 1.0.1 Latest Station Reading still read
+  temperature in Fahrenheit and wind in miles per hour, as it did in 1.0. Fixed in 1.0.2: the
+  temperature follows Settings > Temperature unit and the wind and gusts follow Settings >
+  Wind unit. The distance and height lines follow the temperature unit, as Windows does.

@@ -109,6 +109,12 @@ The lists below separate the original feature set from the additions in 0.2, 1.0
 - Use compact labeled output consistently across current, hourly, daily, historical,
   alert, and additional-weather reports.
 
+### 1.0.2 — Station readings in your units
+
+- Latest Station Reading gives the temperature in your temperature unit (Fahrenheit or
+  Celsius) and the wind and gusts in your wind unit (miles per hour, kilometers per hour,
+  knots, or meters per second), like the rest of the app.
+
 ### 1.0.1 — Recent Rain and better station readings
 
 - More Weather > Recent Rain gives NOAA's 24-hour precipitation estimates for a place in the

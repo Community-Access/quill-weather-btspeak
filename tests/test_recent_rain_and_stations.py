@@ -387,3 +387,20 @@ def test_fixture_provider_matches_the_new_signatures(metric: bool) -> None:
     assert "(National Weather Service)" in fixture.latest_station(location, metric=metric)
     assert fixture.recent_rain(location, metric=metric)[1].startswith(GAUGE_PRODUCT)
     assert fixture.recent_rain_details(location, metric=metric, end_hour=7)
+
+
+def _reading() -> NwsReading:
+    return NwsReading(station="KAVL", temperature_c=5.0, wind_kmh=16.09344, gust_kmh=32.18688, wind_degrees=270.0)
+
+
+def test_station_reading_follows_the_temperature_and_wind_settings() -> None:
+    assert "41 degrees Fahrenheit" in station_text(_reading())
+    assert "10 miles per hour" in station_text(_reading())
+    text = station_text(_reading(), temperature_unit="C", wind_unit="km/h")
+    assert "5 degrees Celsius" in text and "16 kilometers per hour" in text
+    assert "Fahrenheit" not in text and "miles per hour" not in text
+    compact = station_text(_reading(), compact=True, temperature_unit="C", wind_unit="m/s")
+    assert "Temperature: 5 degrees Celsius" in compact
+    assert "4 meters per second" in compact
+    assert "Gust: 9 meters per second" in compact
+    assert "9 knots" in station_text(_reading(), wind_unit="kts")

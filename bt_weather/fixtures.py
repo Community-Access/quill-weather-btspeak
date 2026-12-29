@@ -246,7 +246,7 @@ class FixtureExtrasProvider:
         name = "Area Forecast Discussion" if code == "AFD" else "Hazardous Weather Outlook"
         return f"{name} from the National Weather Service office TWC.\n\nFixture product text."
 
-    def latest_station(self, location, *, compact=False, metric=False):
+    def latest_station(self, location, *, compact=False, metric=False, temperature_unit="F", wind_unit="mph"):
         source = "Observed at Tucson International Airport (KTUS) (National Weather Service). " + (
             "About 9.8 kilometers from the selected location. Station elevation 777 meters."
             if metric

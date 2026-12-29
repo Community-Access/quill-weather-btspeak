@@ -260,6 +260,8 @@ class KeylessExtrasProvider:
         *,
         compact: bool = False,
         metric: bool = False,
+        temperature_unit: str = "F",
+        wind_unit: str = "mph",
     ) -> str:
         if not _is_united_states(location.latitude, location.longitude):
             if compact:
@@ -298,7 +300,14 @@ class KeylessExtrasProvider:
         )
         if chosen is None:
             return "Current conditions are temporarily unavailable: no usable station observation."
-        return station_text(chosen, compact=compact, metric=metric, time_zone=location.timezone)
+        return station_text(
+            chosen,
+            compact=compact,
+            metric=metric,
+            time_zone=location.timezone,
+            temperature_unit=temperature_unit,
+            wind_unit=wind_unit,
+        )
 
     def recent_rain(self, location: WeatherLocation, *, metric: bool = False) -> list[str]:
         return recent_rain_lines(location, inches=not metric)
@@ -753,6 +762,8 @@ def station_text(
     metric: bool = False,
     time_zone: str = "",
     now: datetime | None = None,
+    temperature_unit: str = "F",
+    wind_unit: str = "mph",
 ) -> str:
     source = (
         observation_source_line(
@@ -777,18 +788,17 @@ def station_text(
     if compact:
         lines = [f"Station: {reading.station or 'nearest station'}"]
         lines.append(
-            f"Temperature: {round(reading.temperature_c * 9 / 5 + 32)} degrees Fahrenheit"
+            f"Temperature: {_station_temperature(reading.temperature_c, temperature_unit)}"
         )
         if reading.description:
             lines.append(f"Condition: {reading.description.lower()}")
         if reading.wind_kmh is not None:
-            wind = round(reading.wind_kmh / 1.609344)
             heading = direction(reading.wind_degrees) if reading.wind_degrees is not None else "unknown direction"
-            lines.append(f"Wind: {heading}, {wind} miles per hour")
+            lines.append(f"Wind: {heading}, {_station_speed(reading.wind_kmh, wind_unit)}")
         else:
             lines.append("Wind: not reported")
         if reading.gust_kmh is not None:
-            lines.append(f"Gust: {round(reading.gust_kmh / 1.609344)} miles per hour")
+            lines.append(f"Gust: {_station_speed(reading.gust_kmh, wind_unit)}")
         if reading.humidity is not None:
             lines.append(f"Humidity: {round(reading.humidity)} percent")
         if source:
@@ -796,13 +806,12 @@ def station_text(
         elif reading.observed_at:
             lines.append(f"Observed: {reading.observed_at}")
         return "\n".join(lines)
-    pieces = [f"{round(reading.temperature_c * 9 / 5 + 32)} degrees Fahrenheit"]
+    pieces = [_station_temperature(reading.temperature_c, temperature_unit)]
     if reading.description:
         pieces.append(reading.description.lower())
     if reading.wind_kmh is not None:
-        wind = round(reading.wind_kmh / 1.609344)
         heading = direction(reading.wind_degrees) + " " if reading.wind_degrees is not None else ""
-        pieces.append(f"wind {heading}{wind} miles per hour")
+        pieces.append(f"wind {heading}{_station_speed(reading.wind_kmh, wind_unit)}")
     else:
         pieces.append("wind not reported")
     sentence = lead + ": " + ", ".join(pieces) + "."
@@ -811,6 +820,27 @@ def station_text(
     elif reading.observed_at:
         sentence += f" Observed {reading.observed_at}."
     return sentence
+
+
+_SPEED_FROM_KMH = {
+    "mph": (1 / 1.609344, "miles per hour"),
+    "km/h": (1.0, "kilometers per hour"),
+    "kts": (1 / 1.852, "knots"),
+    "m/s": (1 / 3.6, "meters per second"),
+}
+
+
+def _station_temperature(celsius: float, unit: str) -> str:
+    """A station temperature in the chosen scale (Settings, Temperature unit)."""
+    if unit == "C":
+        return f"{round(celsius)} degrees Celsius"
+    return f"{round(celsius * 9 / 5 + 32)} degrees Fahrenheit"
+
+
+def _station_speed(kmh: float, unit: str) -> str:
+    """A station wind or gust speed in the chosen unit (Settings, Wind unit)."""
+    factor, words = _SPEED_FROM_KMH.get(unit, _SPEED_FROM_KMH["mph"])
+    return f"{round(kmh * factor)} {words}"
 
 
 def friendly_observed(observed_at: str, time_zone: str = "") -> str:

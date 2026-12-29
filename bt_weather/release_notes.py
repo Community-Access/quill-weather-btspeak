@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 RELEASE_NOTES: dict[str, tuple[str, ...]] = {
+    "1.0.2": (
+        "Latest Station Reading now gives the temperature in the scale you chose in Settings, Fahrenheit or Celsius, and the wind and gusts in your wind unit: miles per hour, kilometers per hour, knots or meters per second.",
+    ),
     "1.0.1": (
         "New in More Weather: Recent Rain. For a place in the contiguous United States it tells you how much precipitation NOAA estimates fell in the last 24 hours, and lists up to three nearby CoCoRaHS volunteer rain gauges with what each one measured.",
         "Every Recent Rain line starts with the estimate it comes from, Gauge-informed NOAA MRMS estimate or Radar-only NOAA MRMS estimate, so one line heard on its own still says which it is.",

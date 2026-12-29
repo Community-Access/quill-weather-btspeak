@@ -816,6 +816,8 @@ class WeatherUI:
                 location,
                 compact=self.service.settings.report_style == "compact",
                 metric=self.service.settings.temperature_unit == "C",
+                temperature_unit=self.service.settings.temperature_unit,
+                wind_unit=self.service.settings.wind_unit,
             ),
         )
 
