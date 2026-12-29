@@ -200,7 +200,7 @@ def test_current_version_is_in_the_release_history() -> None:
     previous_notes = "\n".join(release_note_lines("0.2")).casefold()
     current_notes = "\n".join(release_note_lines("1.0")).casefold()
     patch_notes = "\n".join(release_note_lines(__version__)).casefold()
-    assert __version__ == "1.0.1"
+    assert __version__ == "1.0.2"
     assert release_versions()[0] == __version__
     assert "recent rain" in patch_notes
     assert "gauge-informed noaa mrms estimate" in patch_notes

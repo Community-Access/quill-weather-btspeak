@@ -2,9 +2,10 @@
 
 ## Status
 
-The source version is 1.0.1. It adds Recent Rain and representative NWS station selection
+The source version is 1.0.2. Latest Station Reading now follows the temperature and wind
+unit settings. 1.0.1 added Recent Rain and representative NWS station selection
 to the 1.0 code, whose nationwide alert fix was deployed to a BT Speak, where a live
-nationwide alert request succeeded. On Windows, 1.0.1 passed the automated tests, `btsim
+nationwide alert request succeeded. On Windows, 1.0.2 passed the automated tests, `btsim
 check`, both simulator scenarios, and a local wheel build and inspection. A full device UI
 walkthrough, device-side packaging checks, and Code Store review remain separate from the
 GitHub release.
@@ -74,7 +75,7 @@ quill-weather/
     docs/
     help/
     sounds/
-quill_weather-1.0.1.dist-info/
+quill_weather-1.0.2.dist-info/
 ```
 
 The wheel record name uses underscores because Python packaging normalizes hyphens, while the Code Store moves the `quill-weather` project folder into the Projects directory.
@@ -118,7 +119,7 @@ C:\bt\.venv-btspeak\Scripts\btsim.exe test C:\bt\btspeak-weather `
 7. Run the device's Code Store checks through Send to Code Store.
 
 The previously accepted 0.1 wheel reported these device-side checks. They are historical
-results, not checks of the current 1.0.1 source:
+results, not checks of the current 1.0.2 source:
 
 - `wheel_layout=ok`;
 - `forbidden=[]`;
@@ -130,10 +131,10 @@ results, not checks of the current 1.0.1 source:
 - the managed-background request is present;
 - tests, simulator profiles, and private JSON state are absent.
 
-The current 1.0.1 source has not yet been checked by BT Code on a device. Do not treat older
-wheel checks as verification of this version. A local Windows wheel build of 1.0.1
-(`quill_weather-1.0.1-py3-none-any.whl`) contained exactly one `quill-weather/` folder and
-`quill_weather-1.0.1.dist-info/`, with no tests, logs, traces, simulator profiles, private
+The current 1.0.2 source has not yet been checked by BT Code on a device. Do not treat older
+wheel checks as verification of this version. A local Windows wheel build of 1.0.2
+(`quill_weather-1.0.2-py3-none-any.whl`) contained exactly one `quill-weather/` folder and
+`quill_weather-1.0.2.dist-info/`, with no tests, logs, traces, simulator profiles, private
 state, or bytecode; that is a layout check, not a device-side Code Store check.
 
 ## Submit from the device
@@ -178,9 +179,9 @@ delivery.
 
 ## Versioning
 
-- Current local version: `1.0.1`. The three-part form is deliberate: Python packaging reads
+- Current local version: `1.0.2`. The three-part form is deliberate: Python packaging reads
   `1.01` as `1.1`, so a two-part `1.01` would build a `quill_weather-1.1` wheel.
-- Device-side checks and Code Store submission for 1.0.1 remain pending.
+- Device-side checks and Code Store submission for 1.0.2 remain pending.
 - BT Code asks the store for the next free version.
 - Increment the version for every uploaded change, including documentation or sound-only changes.
 
