@@ -135,7 +135,12 @@ Verify:
 ### More Weather
 
 - Weather Around Me with dry and wet directions;
-- NWS station reading;
+- NWS station reading names the chosen station, its distance, and its elevation, and says
+  when the reading is old or unavailable;
+- Recent Rain in a wet place, a dry place (no measurable precipitation), and a place outside
+  the contiguous U.S. (not available); every estimate line starts with its product;
+- Recent Rain nearby CoCoRaHS gauges, including new snowfall and "not reported";
+- Recent Rain Details with the latest window and the 7 AM window;
 - AFD and HWO viewer;
 - pollen coverage and unsupported-region text;
 - marine no-data and valid-water responses;
@@ -214,6 +219,18 @@ When repeat count is greater than one, the repeated file must contain identical 
 - provider-only “clear” wording for an unsupported international alert region;
 - a history or storm result with no source attribution;
 - a GPS claim for BTSpeak public-IP geolocation.
+
+## Version 1.0.1 release status
+
+- automated tests: `pytest` passes, including `tests/test_recent_rain_and_stations.py`;
+  the time-zone wording tests need an IANA time-zone database and skip without one;
+- `btsim check` passes and `scenario.json` (which now opens Latest Station Reading, Recent
+  Rain, and Recent Rain Details) and `scenario-returning-launch.json` pass with a fresh
+  simulator profile;
+- the live NOAA MRMS, Planetary Computer, CoCoRaHS, and NWS station requests were checked
+  from Windows for a Seattle test location;
+- a physical BT Speak walkthrough of Recent Rain, Recent Rain Details, and Latest Station
+  Reading, and the device-side Code Store checks, have not been run for 1.0.1.
 
 ## Version 1.0 release status
 

@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-USER_AGENT = "QuillWeatherBTSpeak/1.0 (+https://github.com/Community-Access/quill-weather-btspeak)"
+USER_AGENT = "QuillWeatherBTSpeak/1.0.1 (+https://github.com/Community-Access/quill-weather-btspeak)"
 
 
 class HttpError(RuntimeError):

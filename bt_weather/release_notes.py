@@ -1,6 +1,15 @@
 from __future__ import annotations
 
 RELEASE_NOTES: dict[str, tuple[str, ...]] = {
+    "1.0.1": (
+        "New in More Weather: Recent Rain. For a place in the contiguous United States it tells you how much precipitation NOAA estimates fell in the last 24 hours, and lists up to three nearby CoCoRaHS volunteer rain gauges with what each one measured.",
+        "Every Recent Rain line starts with the estimate it comes from, Gauge-informed NOAA MRMS estimate or Radar-only NOAA MRMS estimate, so one line heard on its own still says which it is.",
+        "Recent Rain says liquid-equivalent precipitation, which is rain plus melted snow and ice, because it may not have been rain. A dry day is no measurable precipitation, and unavailable is used only when NOAA could not be reached or has no estimate for your spot.",
+        "Volunteer gauges give new snowfall separately. Not reported never means it did not snow.",
+        "Recent Rain Details lists the coordinates, products, valid times and raw values, and can show the 24 hours ending at midnight, 7 AM or 10 AM local time.",
+        "Latest Station Reading now looks at up to four nearby National Weather Service stations and uses the one that best suits your place, weighing distance and height, with a reading from the last hour. It says which station measured, how far away it is and how high it is, and tells you when a reading is old.",
+        "When no nearby station has a usable reading, you hear that current conditions are temporarily unavailable instead of an empty reading.",
+    ),
     "1.0": (
         "Browse active alerts by U.S. region or state, across Canada, in Norway, by MeteoAlarm country, or for a searched place.",
         "Filter alert-browser results by severity, hazard category, event, and text; optionally save browser-only defaults, open provider details, and review source, coverage, status, and checked time.",

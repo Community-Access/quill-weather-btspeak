@@ -15,8 +15,8 @@ Quill Weather for BT Speak is a native BT Code application for:
 - hearing a distinct cue and spoken alert for a newly encountered alert while the app is open;
 - choosing units and forecast lengths;
 - comparing past dates, same dates across years, and date ranges;
-- checking nearby precipitation, station observations, pollen, marine conditions, and storm
-  outlooks;
+- checking nearby precipitation, recent rain totals, station observations, pollen, marine
+  conditions, and storm outlooks;
 - checking which provider result is current, unavailable, unsupported, or stale.
 
 The app is designed for the Braille keyboard, attached QWERTY input, speech, and an external Braille display.
@@ -225,6 +225,9 @@ More Weather contains the on-demand sources:
 
 - Weather Around Me: sampled precipitation in cardinal and intercardinal directions;
 - Latest Station Reading: a nearby NWS station;
+- Recent Rain: NOAA's precipitation estimates for the last 24 hours and nearby volunteer
+  rain gauges, for places in the contiguous United States;
+- Recent Rain Details: the products, times, and raw values behind Recent Rain;
 - Forecast Discussion and Hazardous Weather Outlook: the local NWS forecasters' text;
 - Pollen: covered European locations;
 - Marine Conditions: the Open-Meteo marine grid;
@@ -233,6 +236,51 @@ More Weather contains the on-demand sources:
 - Warmer or Colder than Usual: a comparison with previous years on the same date.
 
 These commands answer with coverage limitations when a provider does not serve the place.
+
+### Latest Station Reading
+
+Latest Station Reading looks at up to four National Weather Service stations near the
+default location. It weighs how far away each one is and how much higher or lower it sits
+than your place, and uses the best one with a reading from the last hour. Readings from two
+stations are never mixed. After the reading, a line says which station measured, how far
+away it is, and how high it is, for example "Observed at Asheville Regional Airport (KAVL),
+December 27 at 2:08 PM (National Weather Service). About 27.4 miles from the selected
+location. Station elevation 2,165 feet. About 4,232 feet lower than the selected location's
+estimated terrain elevation (Open-Meteo)." Distances and heights are in kilometers and
+meters when the temperature unit is Celsius. An old reading adds "This is an older
+observation, not a fresh reading." When no station has a usable reading you hear "Current
+conditions are temporarily unavailable: no usable station observation."
+
+### Recent Rain
+
+Recent Rain answers in one of three ways: how much precipitation fell, that none fell
+("no measurable precipitation"), or that it is unavailable, only when NOAA could not be
+reached or has no estimate for your spot, with the reason. Each estimate line starts with
+the estimate it comes from:
+
+- "Gauge-informed NOAA MRMS estimate" is NOAA's estimate corrected with rain gauges. It is
+  published about two hours after its 24-hour window ends.
+- "Radar-only NOAA MRMS estimate" is the radar estimate for the last hour and the last 24
+  hours.
+
+For example: "Gauge-informed NOAA MRMS estimate: about 0.42 inches of liquid-equivalent
+precipitation in the 24 hours ending 7:00 AM Eastern time on December 27, 2026."
+Liquid-equivalent means rain plus melted snow and ice; the estimates do not say whether it
+was rain or snow, or how deep any snow was.
+
+Below the estimates, "Nearby volunteer precipitation gauges (CoCoRaHS)" lists up to three
+volunteer gauges within about 25 miles that reported on the latest day, nearest first. Each
+gives its total, its new snowfall depth, and when it was read, for example "Total
+liquid-equivalent precipitation: 0.42 inches. New snowfall depth: 3.5 inches." "Zero
+(observer reported no new snowfall)" means the observer measured no new snow; "not
+reported" never means it did not snow. Quill Weather asks CoCoRaHS only for your state's
+daily reports; your coordinates are not sent to CoCoRaHS.
+
+Recent Rain Details first asks which 24-hour window to use: the current latest available,
+or the 24 hours ending at 12 AM, 7 AM, or 10 AM in the location's local time. It then lists
+the place, the sampled coordinates, each NOAA product with its raster ID, valid times in
+local time and UTC, and the raw and displayed values, followed by the volunteer gauges.
+Amounts are in millimeters when the temperature unit is Celsius.
 
 ## Locations
 
